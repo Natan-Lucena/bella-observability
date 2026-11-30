@@ -103,7 +103,7 @@ Requisitos do enunciado e como a lib atende:
 |---|---|---|---|---|---|
 | F20 | API funcional | `bella.trace("nome", async (span) => …)`, `bella.time(...)`: funciona sem classes | **M** | Higher-order function | `[decisão]` |
 | F21 | Decorators TS 5 (padrão) | `@Traced()`, `@Timed()`, `@Counted()` em métodos, sem `experimentalDecorators` | **M** | Decorator | `[decisão]` |
-| F22 | Adapter Express | Middleware: abre um span por request, loga latência e status, lê/gera `x-trace-id` | **M** | Adapter | `[decisão]` |
+| F22 | Adapter Express | Subpath `@bella-observability/core/express`. Middleware: abre um span por request, loga latência e status, lê/gera `x-bella-trace-id` | **M** | Adapter | `[decisão]` (Q17, Q21) |
 | F23 | Adapter `fetch` | Mede chamadas HTTP de saída e propaga o `traceId` | **C** | Adapter, Proxy | `[proposta]` |
 | F24 | Adapter Fastify / NestJS | — | ✗ | — | `[decisão]` (não escolhido) |
 
@@ -137,7 +137,7 @@ Viewer mostra os logs, traces e métricas que chegarem. `[decisão]`
 | ID | Feature | Descrição | Prioridade | Origem |
 |---|---|---|---|---|
 | V01 | `POST /ingest` | Recebe lotes de logs, spans e métricas; autentica pela API key no header `Authorization: Bearer <key>` | **M** | `[decisão]` |
-| V02 | Armazenamento em Postgres via **Drizzle** | Tabelas `users`, `sessions`, `projects`, `api_keys`, `logs`, `spans`, `metrics`; migrations com `drizzle-kit` | **M** | `[decisão]` (Q12) |
+| V02 | Armazenamento em Postgres via **Drizzle** | Tabelas `users`, `projects`, `api_keys`, `logs`, `spans`, `metrics`; migrations com `drizzle-kit` | **M** | `[decisão]` (Q12) |
 | V03 | Lista de logs | Por projeto; filtros por nível e busca por texto | **M** | `[decisão]` |
 | V04 | Lista de traces | Por projeto; duração, status, quantidade de spans | **M** | `[decisão]` |
 | V05 | Detalhe do trace | Waterfall dos spans (pai/filho) + logs com o mesmo `traceId` | **S** | `[proposta]` |
@@ -147,8 +147,8 @@ Viewer mostra os logs, traces e métricas que chegarem. `[decisão]`
 | V09 | Criar projeto + gerar API key | A key é exibida **uma vez** e só o **hash** fica salvo no banco | **M** | `[decisão]` (consequência de API key validada) |
 | V10 | Revogar / rotacionar key | Invalida uma key sem apagar os dados do projeto | **S** | `[proposta]` |
 | V11 | Rejeitar key inválida | `401` em `/ingest`; a lib loga o aviso **uma vez** e não derruba a app | **M** | `[decisão]` |
-| V12 | Cadastro | O usuário cria a conta com e-mail e senha; a senha é salva com hash (argon2/bcrypt) | **M** | `[decisão]` (Q11) |
-| V13 | Login / logout | Sessão em cookie `httpOnly`; rotas do painel exigem login | **M** | `[decisão]` (Q11) |
+| V12 | Cadastro | O usuário cria a conta com e-mail e senha; a senha é salva com hash **scrypt** | **M** | `[decisão]` (Q11, Q24) |
+| V13 | Login / logout | **JWT stateless** guardado em `localStorage` e enviado em `Authorization`; logout apaga o token; rotas do painel exigem JWT válido | **M** | `[decisão]` (Q11, Q23, Q27) |
 | V14 | Projetos por usuário | Cada usuário vê e gerencia só os próprios projetos e keys | **M** | `[decisão]` (Q11) |
 | V15 | Limpeza por retenção | Job diário (Vercel Cron) apaga eventos com mais de **30 dias** | **S** | `[decisão]` (Q13) |
 
@@ -157,8 +157,8 @@ Viewer mostra os logs, traces e métricas que chegarem. `[decisão]`
 | Decisão | Consequência | Origem |
 |---|---|---|
 | API key validada | A lib precisa tratar `401`/`403` sem retry infinito (não adianta tentar de novo) → regra no `BaseExporter` (F13) | `[inferência]` |
-| Contas de usuário (Q11) | O painel ganha **dois tipos de autenticação**: sessão (usuário no front) e API key (lib no `/ingest`) | `[inferência]` |
-| Front e back em domínios diferentes na Vercel | O cookie de sessão precisa de `SameSite`/CORS configurados, **ou** o front faz proxy de `/api` para o back pelo `vercel.json` (mais simples) | `[inferência]` |
+| Contas de usuário (Q11) | O painel ganha **dois tipos de autenticação**: JWT (usuário no front) e API key (lib no `/v1/ingest`) | `[inferência]` |
+| Front e back em domínios diferentes na Vercel | Com JWT no header não há problema de cookie entre domínios; basta o rewrite `/api` no `vercel.json` (evita CORS) **ou** CORS liberado para o domínio do front | `[inferência]` |
 | Vercel (serverless) | Express roda como **função serverless**: sem processo contínuo, sem SSE → polling (V07) | `[inferência]` |
 | Vercel (serverless) | Corpo da requisição limitado (~4,5 MB) → o `httpExporter` precisa de **tamanho máximo de lote** | `[inferência]` |
 | Neon | Conexões serverless → usar o driver `@neondatabase/serverless` ou um pooler; para desenvolvimento local, um Postgres via Docker ou um branch do Neon | `[inferência]` |
@@ -217,11 +217,43 @@ Viewer mostra os logs, traces e métricas que chegarem. `[decisão]`
 | 2026-11-30 | Q13: retenção de **30 dias** |
 | 2026-11-30 | Q14: pacote **`@bella-observability/protocol`** com o contrato de `/ingest`, compartilhado entre a lib e o Viewer |
 | 2026-11-30 | Escopo: **sem cortes**, a meta é entregar tudo |
+| 2026-11-30 | Q10: Viewer no mesmo monorepo, em `apps/viewer-api` e `apps/viewer-web` (assumido; o usuário não se opôs) |
+| 2026-11-30 | Q15: **Zod no `protocol`**; os tipos são inferidos dos schemas (fonte única de verdade) |
+| 2026-11-30 | Q16: timestamps em **ISO-8601 (`string`)** |
+| 2026-11-30 | Q17: **um único pacote `core` com subpaths**: `@bella-observability/core/express` em vez de um pacote separado |
+| 2026-11-30 | Q18: config por **objeto + variáveis de ambiente**, com padrões; `bella.config.json` opcional |
+| 2026-11-30 | Q19: decorators usam a **instância global** registrada por `createBella()`, com override `@Traced({ bella })` |
+| 2026-11-30 | Q20: assinatura de log `logger.info(mensagem, atributos?)` |
+| 2026-11-30 | Q21: propagação entre serviços por **header próprio `x-bella-trace-id`** |
+| 2026-11-30 | Q22: a lib **nunca derruba a app**: avisa uma vez no console, aceita `onError(err)` e tem `debug: true` |
+| 2026-11-30 | Q23: auth do Viewer com **JWT stateless** (sem tabela de sessões) |
+| 2026-11-30 | Q24: hash com **scrypt** (`node:crypto`) para senhas; **SHA-256** para API keys |
+| 2026-11-30 | Q25: fluxos de conta: **só cadastro e login** |
+| 2026-11-30 | Q26: front com **Tailwind + shadcn/ui + Recharts** (+ TanStack Query e React Router `[proposta]`) |
+| 2026-11-30 | Visual do front **igual ao do bella-review-web**: Tailwind v4 com tokens no `@theme`, tema escuro, Geist, componentes próprios no estilo shadcn (sem instalar o shadcn), como o projeto de referência. Detalhes em [`front-design.md`](front-design.md) |
+| 2026-11-30 | Q27: JWT guardado em **localStorage** e enviado no header `Authorization` |
+| 2026-11-30 | Q28: lib **publicada de verdade no npm** |
+| 2026-11-30 | Q29: **CI** (build, typecheck, test) **+ publicação automática** no GitHub Actions |
+| 2026-11-30 | Q30: meta de **80% de cobertura** em `core` + `protocol` |
+
+### Consequências das decisões Q15–Q30
+
+| Decisão | Consequência | Origem |
+|---|---|---|
+| Q15 Zod | `protocol` passa a depender de `zod` em runtime; `core` importa **só tipos** do `protocol` (`import type`), então não leva o código de validação para o bundle | `[inferência]` |
+| Q16 ISO-8601 | Precisão de **milissegundos** (limite do `Date` do JS); spans abaixo de 1 ms aparecem com duração 0. O back converte para `timestamptz` | `[inferência]` |
+| Q17 subpaths | `package.json` do `core` ganha `exports["./express"]`; o `express` vira **peerDependency opcional**, e quem não usa Express não o instala | `[inferência]` |
+| Q21 header próprio | Para montar a árvore pai/filho entre serviços, o header precisa levar o `traceId` **e** o `spanId` do chamador: `x-bella-trace-id` + `x-bella-parent-span-id` | `[decisão]` (Q31) |
+| Q23 + Q27 JWT em localStorage | Sem revogação: **logout = apagar o token** no front; expiração curta é a defesa. O token fica exposto a XSS → não renderizar HTML vindo dos logs (o React já escapa texto por padrão) | `[inferência]` |
+| Q23 + Q27 | Header `Authorization` no front e `Authorization: Bearer <apiKey>` no `/v1/ingest`: o back distingue pelo **prefixo da key** (`bella_…`) ou por **rota** | `[inferência]` |
+| Q23 + Q32 | Variável `JWT_SECRET` na Vercel; token expira em 7 dias. Por não haver revogação, um token vazado vale até expirar | `[inferência]` |
+| Q28 + Q29 | Criar a org **`@bella-observability` no npm**, gerar um `NPM_TOKEN` e salvá-lo nos secrets do GitHub; versionar com **Changesets** | `[inferência]` |
+| Q30 | `vitest.config.ts` ganha `thresholds` de 80%; o CI falha abaixo disso | `[inferência]` |
+
+| 2026-11-30 | Q31: propagação com **dois headers**, `x-bella-trace-id` e `x-bella-parent-span-id` |
+| 2026-11-30 | Q32: JWT expira em **7 dias** |
+| 2026-11-30 | Q33: escopo npm **`@bella-observability`**. Em 30/11, `@bella-observability/core` não existe no registry (404); **falta criar a org** em npmjs.com e confirmar que o nome está livre |
 
 ### Em aberto
 
-| # | Pergunta | Impacto |
-|---|---|---|
-| Q10 | Viewer no mesmo monorepo (`apps/viewer-api` + `apps/viewer-web`)? `[proposta]`: sim | Estrutura do repo |
-| Q15 | O `protocol` exporta só tipos, ou também **schemas de validação** (Zod/Valibot) que o back usa para validar o `/ingest`? | Dependência em runtime; fonte única de verdade |
-| Q16 | Timestamps no protocolo: epoch em ms (`number`) ou ISO-8601 (`string`)? `[proposta]`: epoch ms | Tamanho do payload, precisão dos spans |
+Nenhuma pergunta pendente no momento.

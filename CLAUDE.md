@@ -18,6 +18,8 @@ Guia para quem (humano ou agente) trabalhar neste repositório.
 | Arquivo | Conteúdo |
 |---|---|
 | `docs/features.md` | Mapa de features (IDs `F`, `V`, `E`), prioridades, decisões tomadas e perguntas em aberto (`Q`) |
+| `docs/roadmap.md` | **Ordem de implementação** (marcos M0–M7, tarefas e critério de "pronto"). Seguir esta sequência |
+| `docs/front-design.md` | Guia de estilo do Viewer, copiado do bella-review-web (tokens, componentes, telas) |
 | `README.md` | Diagramas da arquitetura planejada + instruções de uso |
 | `packages/protocol/src/index.ts` | Contrato de dados lib ↔ Viewer (payload de `POST /v1/ingest`) |
 
@@ -54,8 +56,21 @@ arquitetura, atualize também o diagrama correspondente no README.
 - Banco **Postgres no Neon**, acessado com **Drizzle** (migrations via `drizzle-kit`).
 - Serverless implica: sem SSE/WebSocket (usar polling), corpo de requisição ≤ ~4,5 MB (lote máximo de
   4 MB em `MAX_BATCH_BYTES`), e conexões via driver serverless do Neon.
-- Duas autenticações: **sessão** (usuário no painel) e **API key** (lib no `/v1/ingest`). Guardar só o
-  **hash** da senha e da API key.
+- Duas autenticações: **JWT stateless** em `localStorage`, válido por 7 dias (usuário no painel) e **API key** (lib no
+  `/v1/ingest`). Guardar só o **hash**: scrypt (`node:crypto`) para senha, SHA-256 para API key.
+- Front: **mesmo visual do bella-review-web** (Tailwind v4 + tokens `@theme`, tema escuro, Geist,
+  componentes próprios estilo shadcn, Recharts). **Nunca** usar cores cruas do Tailwind; só os tokens de
+  `docs/front-design.md`.
+
+### Decisões da lib que afetam o código
+
+- `protocol`: schemas **Zod** são a fonte de verdade; tipos via `z.infer`. Timestamps em **ISO-8601**.
+- `core` importa do `protocol` **só tipos** (`import type`).
+- Adapters são **subpaths** do `core` (`@bella-observability/core/express`), com o framework como peer dependency opcional.
+- Config: `createBella({...})` + variáveis `BELLA_*`, com padrões. Decorators usam a instância global (override por opção).
+- Log: `logger.info(mensagem, atributos?)`. Propagação: headers `x-bella-trace-id` + `x-bella-parent-span-id`.
+- **A lib nunca lança erro para a aplicação**: avisa uma vez, chama `onError` se houver, `debug: true` detalha.
+- Publicação real no npm via CI (Changesets); cobertura mínima de 80%.
 - Retenção: eventos com mais de **30 dias** são apagados (Vercel Cron).
 
 ## Estrutura
@@ -104,7 +119,7 @@ Checklist do que o projeto deve ter documentado até a entrega. Marque conforme 
 - [ ] **Referência da API** gerada com TypeDoc a partir dos comentários TSDoc
 - [ ] **TSDoc** em todo símbolo exportado (`protocol`, `core`, adapters)
 - [ ] **Guia de extensão**: como escrever um `Exporter`, um `Processor` e um `Plugin` próprios
-- [ ] **Especificação do protocolo**: formato do `IngestBatch`, códigos de erro e regras de retry
+- [ ] **Especificação do protocolo**: formato do `IngestBatch`, códigos de erro, regras de retry e headers de propagação
 - [ ] **Referência de configuração**: todas as opções de `createBella()` e variáveis `BELLA_*`
 - [ ] **API do Viewer**: rotas de auth, projetos, keys, consultas e `/v1/ingest`
 - [ ] **Setup local do Viewer**: Postgres local (ou branch do Neon), `.env.example`, migrations

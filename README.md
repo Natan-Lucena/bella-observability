@@ -54,33 +54,38 @@ flowchart LR
     worker -- "POST /v1/ingest<br/>Bearer API key" --> back
     back --> db
     user -- "login" --> front
-    front -- "/api (sessão)" --> back
+    front -- "/api<br/>Bearer JWT" --> back
 ```
 
 ## 2. Pacotes do monorepo
 
 ```mermaid
 flowchart TB
-    protocol["@bella-observability/protocol<br/><i>tipos do payload de ingestão</i>"]
-    core["@bella-observability/core<br/><i>núcleo: logs, métricas, traces, exporters</i>"]
-    express["@bella-observability/express<br/><i>adapter Express</i>"]
+    protocol["@bella-observability/protocol<br/><i>schemas Zod + tipos do payload</i>"]
+
+    subgraph core["@bella-observability/core"]
+        main["core<br/><i>logs, métricas, traces, exporters</i>"]
+        express["core/express<br/><i>adapter Express (subpath)</i>"]
+    end
+
     vapi["apps/viewer-api"]
     vweb["apps/viewer-web"]
     ex1["examples/express-api"]
     ex2["examples/worker-cli"]
 
-    core --> protocol
-    express --> core
-    vapi --> protocol
-    ex1 --> core
+    main -- "só tipos" --> protocol
+    express --> main
+    vapi -- "valida /v1/ingest" --> protocol
+    vweb -- "chama" --> vapi
     ex1 --> express
-    ex2 --> core
+    ex2 --> main
 ```
 
-O `protocol` é o **contrato** entre quem envia (a lib) e quem recebe (o Viewer). Os dois dependem dele;
-se o formato mudar, o compilador aponta o que quebrou dos dois lados.
+O `protocol` é o **contrato** entre quem envia (a lib) e quem recebe (o Viewer). Os tipos são inferidos dos
+schemas Zod: o back valida o payload com o mesmo schema que define os tipos usados pela lib.
 
-> A divisão exata entre `core` e os adapters ainda está em discussão.
+O adapter Express é um **subpath** do `core` (`import { bellaMiddleware } from "@bella-observability/core/express"`),
+e o `express` é uma *peer dependency* opcional: quem não usa Express não o instala.
 
 ## 3. Pipeline interno da lib
 
@@ -230,7 +235,7 @@ sequenceDiagram
 
 ```mermaid
 flowchart LR
-    a["Cria conta<br/>(e-mail + senha)"] --> b["Login"]
+    a["Cria conta<br/>(e-mail + senha)"] --> b["Login<br/>(recebe JWT)"]
     b --> c["Cria projeto"]
     c --> d["Gera API key<br/>(exibida uma vez)"]
     d --> e["Configura a lib<br/>BELLA_API_KEY=..."]
@@ -245,7 +250,6 @@ flowchart LR
 
 ```mermaid
 erDiagram
-    USERS ||--o{ SESSIONS : tem
     USERS ||--o{ PROJECTS : possui
     PROJECTS ||--o{ API_KEYS : autentica
     PROJECTS ||--o{ LOGS : recebe
@@ -255,13 +259,8 @@ erDiagram
     USERS {
         uuid id PK
         text email UK
-        text password_hash
+        text password_hash "scrypt"
         timestamptz created_at
-    }
-    SESSIONS {
-        text id PK
-        uuid user_id FK
-        timestamptz expires_at
     }
     PROJECTS {
         uuid id PK
@@ -273,7 +272,7 @@ erDiagram
         uuid id PK
         uuid project_id FK
         text prefix "visível, ex.: bella_ab12"
-        text key_hash
+        text key_hash "SHA-256"
         timestamptz created_at
         timestamptz revoked_at "nulo = ativa"
     }
@@ -331,7 +330,7 @@ flowchart LR
     browser(["Navegador"])
 
     browser --> web
-    web -- "rewrite /api → back<br/>(mesmo domínio p/ cookie)" --> fn
+    web -- "/api<br/>Authorization: Bearer JWT" --> fn
     libs -- "POST /v1/ingest" --> fn
     cron --> fn
     fn --> neon
