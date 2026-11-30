@@ -26,6 +26,8 @@ importers:
 
   packages/core: {}
 
+  packages/protocol: {}
+
 packages:
 
   '@babel/helper-string-parser@7.29.15':
