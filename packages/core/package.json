@@ -1,7 +1,7 @@
 {
-  "name": "@obskit/core",
+  "name": "@bella-observability/core",
   "version": "0.0.0",
-  "description": "Núcleo da biblioteca de observabilidade",
+  "description": "Núcleo da Bella-Observability, biblioteca de observabilidade para TypeScript",
   "license": "MIT",
   "type": "module",
   "main": "./dist/index.cjs",

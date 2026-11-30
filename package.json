@@ -1,5 +1,5 @@
 {
-  "name": "obskit-monorepo",
+  "name": "bella-observability-monorepo",
   "private": true,
   "type": "module",
   "scripts": {

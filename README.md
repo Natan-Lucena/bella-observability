@@ -1,6 +1,14 @@
-# obskit
+<div align="center">
+
+# 🐾 Bella-Observability
+
+<img src="https://media.giphy.com/media/zHSd0MXEiizh6/giphy.gif" alt="Bella, a dálmata mascote do projeto" width="360" />
+
+*Conheça a Bella: farejando tudo o que acontece na sua aplicação.*
 
 Biblioteca de observabilidade para TypeScript — Trabalho 2 de Reuso de Software (QXD0068, UFC Quixadá).
+
+</div>
 
 > Em construção: por enquanto só a estrutura base do monorepo.
 
@@ -8,7 +16,7 @@ Biblioteca de observabilidade para TypeScript — Trabalho 2 de Reuso de Softwar
 
 ```
 packages/
-  core/        # núcleo da biblioteca (@obskit/core)
+  core/        # núcleo da biblioteca (@bella-observability/core)
 examples/      # apps que reutilizam a biblioteca
 ```
 

@@ -1,3 +1,3 @@
-// Ponto de entrada público do @obskit/core.
+// Ponto de entrada público do @bella-observability/core.
 // A API será definida depois da discussão de design.
 export {};
