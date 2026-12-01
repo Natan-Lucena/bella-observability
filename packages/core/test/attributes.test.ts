@@ -45,8 +45,8 @@ describe("normalizeAttributes", () => {
         simbolo: Symbol("s"),
         infinito: Infinity,
         nan: Number.NaN,
-        objeto: { a: [1, 2] },
         array: [1, "b"],
+        mapa: new Map([["a", 1]]),
       }),
     ).toEqual({
       data: "2026-11-30T00:00:00.000Z",
@@ -55,8 +55,29 @@ describe("normalizeAttributes", () => {
       simbolo: "Symbol(s)",
       infinito: "Infinity",
       nan: "NaN",
-      objeto: '{"a":[1,2]}',
       array: '[1,"b"]',
+      mapa: "{}",
+    });
+  });
+
+  it("achata objetos simples em chaves com ponto", () => {
+    expect(
+      normalizeAttributes({
+        user: { id: 7, perfil: { admin: true }, tags: ["a"] },
+        semProto: Object.assign(Object.create(null) as object, { x: 1 }),
+      }),
+    ).toEqual({
+      "user.id": 7,
+      "user.perfil.admin": true,
+      "user.tags": '["a"]',
+      "semProto.x": 1,
+    });
+  });
+
+  it("expande Error aninhado", () => {
+    expect(normalizeAttributes({ req: { erro: new RangeError("fora") } })).toMatchObject({
+      "req.erro.name": "RangeError",
+      "req.erro.message": "fora",
     });
   });
 
@@ -64,9 +85,11 @@ describe("normalizeAttributes", () => {
     expect(normalizeAttributes({ f: () => 1, u: undefined, "": 1, ok: 1 })).toEqual({ ok: 1 });
   });
 
-  it("não lança com objetos circulares", () => {
+  it("não lança com objetos circulares (para de achatar no 5º nível)", () => {
     const circular: Record<string, unknown> = {};
     circular.self = circular;
-    expect(normalizeAttributes({ c: circular })).toEqual({ c: "[não serializável]" });
+    expect(normalizeAttributes({ c: circular })).toEqual({
+      "c.self.self.self.self.self": "[não serializável]",
+    });
   });
 });

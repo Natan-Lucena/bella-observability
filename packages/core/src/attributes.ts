@@ -6,30 +6,47 @@ import type { AttributeValue, Attributes } from "@bella-observability/protocol";
  */
 export type AttributesInput = Record<string, unknown>;
 
+/** Profundidade máxima de objetos aninhados achatados em chaves com ponto. */
+const MAX_DEPTH = 5;
+
 /**
  * Converte valores livres em atributos válidos do protocolo, sem nunca lançar erro.
  *
+ * - objetos simples são **achatados**: `{ user: { id: 1 } }` vira `{ "user.id": 1 }` (até 5 níveis)
  * - `Error` vira `<chave>.name`, `<chave>.message` e `<chave>.stack`
  * - `Date` vira ISO-8601; `bigint`, `symbol` e números não finitos viram texto
- * - objetos e arrays viram JSON (ou `"[não serializável]"`)
+ * - arrays e objetos que não são simples (Map, classes...) viram JSON (ou `"[não serializável]"`)
  * - `undefined` e funções são descartados
  */
 export function normalizeAttributes(input: AttributesInput | undefined): Attributes | undefined {
   if (!input) return undefined;
-
   const output: Attributes = {};
+  flatten(input, "", 0, output);
+  return Object.keys(output).length > 0 ? output : undefined;
+}
+
+function flatten(input: object, prefix: string, depth: number, output: Attributes): void {
   for (const [key, value] of Object.entries(input)) {
     if (key === "") continue;
+    const path = prefix ? `${prefix}.${key}` : key;
+
     if (value instanceof Error) {
-      output[`${key}.name`] = value.name;
-      output[`${key}.message`] = value.message;
-      if (value.stack) output[`${key}.stack`] = value.stack;
-      continue;
+      output[`${path}.name`] = value.name;
+      output[`${path}.message`] = value.message;
+      if (value.stack) output[`${path}.stack`] = value.stack;
+    } else if (isPlainObject(value) && depth < MAX_DEPTH) {
+      flatten(value, path, depth + 1, output);
+    } else {
+      const normalized = normalizeValue(value);
+      if (normalized !== undefined) output[path] = normalized;
     }
-    const normalized = normalizeValue(value);
-    if (normalized !== undefined) output[key] = normalized;
   }
-  return Object.keys(output).length > 0 ? output : undefined;
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  if (typeof value !== "object" || value === null) return false;
+  const proto: unknown = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
 }
 
 function normalizeValue(value: unknown): AttributeValue | undefined {

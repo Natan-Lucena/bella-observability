@@ -3,14 +3,17 @@
  * Bella-Observability: logs, métricas e traces para TypeScript.
  *
  * @example
- * import { createBella } from "@bella-observability/core";
+ * import { createBella, redact } from "@bella-observability/core";
  *
- * const bella = createBella({ service: "loja-api" });
- * bella.logger.info("pedido criado", { pedidoId: 42 });
- * await bella.shutdown();
+ * const bella = createBella({ service: "loja-api", processors: [redact()] });
+ *
+ * await bella.trace("criar-pedido", async (span) => {
+ *   bella.logger.info("pedido criado", { pedidoId: 42 }); // ligado ao trace
+ *   bella.metrics.counter("pedidos_criados").add();
+ * });
  */
 
-export { Bella, createBella, getBella } from "./bella.js";
+export { Bella, createBella, getBella, type TimeOptions } from "./bella.js";
 export {
   type BellaOptions,
   type ResolvedConfig,
@@ -30,8 +33,37 @@ export {
 export { type Clock, systemClock } from "./clock.js";
 export { type IdGenerator, randomIdGenerator } from "./ids.js";
 export { SDK_VERSION } from "./version.js";
+export type { BellaPlugin } from "./plugin.js";
 
+// Traces
+export { activeSpan, Span, type SpanContext, type SpanOptions, Tracer } from "./tracing.js";
+
+// Métricas
+export {
+  type Counter,
+  DEFAULT_HISTOGRAM_BOUNDS,
+  type Gauge,
+  type Histogram,
+  type HistogramOptions,
+  type InstrumentOptions,
+  Meter,
+} from "./metrics.js";
+
+// Processors
+export type { Processor } from "./processors/processor.js";
+export {
+  DEFAULT_REDACT_KEYS,
+  DEFAULT_REDACT_PATTERNS,
+  enrich,
+  filterLevel,
+  redact,
+  type RedactOptions,
+  sample,
+} from "./processors/builtin.js";
+
+// Exporters
 export type { Exporter, ExporterContext } from "./exporters/exporter.js";
+export { BaseExporter, type BaseExporterOptions, ExportError } from "./exporters/base.js";
 export { MemoryExporter, memoryExporter } from "./exporters/memory.js";
 export {
   ConsoleExporter,
@@ -52,5 +84,7 @@ export type {
   LogRecord,
   MetricPoint,
   Resource,
+  SpanKind,
   SpanRecord,
+  SpanStatusCode,
 } from "@bella-observability/protocol";

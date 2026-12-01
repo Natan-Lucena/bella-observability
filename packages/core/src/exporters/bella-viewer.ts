@@ -1,15 +1,17 @@
-import type { IngestBatch, IngestError } from "@bella-observability/protocol";
+import type { IngestBatch, IngestError, IngestErrorCode } from "@bella-observability/protocol";
 import {
   INGEST_ERROR_CODES,
+  INGEST_ERROR_RETRYABLE,
   INGEST_PATH,
   PROTOCOL_VERSION,
 } from "@bella-observability/protocol/constants";
 
 import type { ExportBatch } from "../events.js";
+import { type BaseExporterOptions, ExportError } from "./base.js";
 import { HttpExporter } from "./http.js";
 
 /** Opções do {@link BellaViewerExporter}. */
-export interface BellaViewerExporterOptions {
+export interface BellaViewerExporterOptions extends BaseExporterOptions {
   /** URL base do Bella Viewer (ex.: `https://bella-viewer.vercel.app`). */
   endpoint: string;
   /** API key do projeto, gerada no Viewer (`bella_...`). */
@@ -21,16 +23,16 @@ export interface BellaViewerExporterOptions {
 /**
  * Envia os eventos para o Bella Viewer em `POST /v1/ingest`.
  *
- * É um {@link HttpExporter} já configurado: sabe a rota, o header de autenticação e o formato
- * `IngestBatch` do protocolo. Exemplo de reuso por herança.
+ * É um {@link HttpExporter} já configurado: sabe a rota, o header de autenticação, o formato
+ * `IngestBatch` e quais erros do Viewer merecem retry. Exemplo de reuso por herança.
  */
 export class BellaViewerExporter extends HttpExporter {
-  constructor(options: BellaViewerExporterOptions) {
+  constructor({ endpoint, apiKey, ...options }: BellaViewerExporterOptions) {
     super({
+      ...options,
       name: "bella-viewer",
-      url: new URL(INGEST_PATH, options.endpoint).toString(),
-      headers: { authorization: `Bearer ${options.apiKey}` },
-      ...(options.timeoutMs !== undefined && { timeoutMs: options.timeoutMs }),
+      url: new URL(INGEST_PATH, endpoint).toString(),
+      headers: { authorization: `Bearer ${apiKey}` },
     });
   }
 
@@ -53,24 +55,31 @@ export class BellaViewerExporter extends HttpExporter {
     };
   }
 
-  protected override async handleFailure(response: Response): Promise<void> {
+  /** Usa o código de erro do protocolo para decidir o retry (`INGEST_ERROR_RETRYABLE`). */
+  protected override async errorFromResponse(response: Response): Promise<ExportError> {
     const error = await readIngestError(response);
-    if (!error) {
-      await super.handleFailure(response);
+    if (!error) return super.errorFromResponse(response);
+    const { code, message } = error.error;
+    return new ExportError(message, INGEST_ERROR_RETRYABLE[code], response.status, code);
+  }
+
+  protected override onDropped(batch: ExportBatch, error: unknown): void {
+    const code =
+      error instanceof ExportError ? (error.code as IngestErrorCode | undefined) : undefined;
+    if (!code || !(error instanceof ExportError)) {
+      super.onDropped(batch, error);
       return;
     }
-
-    const { code, message } = error.error;
     if (code === "unauthorized") {
       this.diagnostics.warnOnce(
         "bella-viewer:unauthorized",
-        `o Bella Viewer recusou a API key (${message}). Confira BELLA_API_KEY; os eventos estão sendo descartados.`,
+        `o Bella Viewer recusou a API key (${error.message}). Confira BELLA_API_KEY; os eventos estão sendo descartados.`,
       );
       return;
     }
     this.diagnostics.warnOnce(
       `bella-viewer:${code}`,
-      `o Bella Viewer recusou o lote: ${code} (HTTP ${response.status}): ${message}`,
+      `o Bella Viewer recusou o lote: ${code} (HTTP ${error.status}): ${error.message}`,
     );
   }
 }

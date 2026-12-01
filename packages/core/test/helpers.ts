@@ -21,7 +21,10 @@ export function sequentialIds(): IdGenerator {
   return { traceId: () => id(32), spanId: () => id(16) };
 }
 
-/** Bella isolada do ambiente real: sem arquivo, sem env, sem global, com exporter em memória. */
+/**
+ * Bella isolada do ambiente real: sem arquivo, sem env, sem global, sem hostname, sem timers e sem
+ * gancho de saída do processo, com exporter em memória.
+ */
 export function testBella(options: BellaOptions = {}) {
   const memory = memoryExporter();
   const bella = createBella({
@@ -33,6 +36,9 @@ export function testBella(options: BellaOptions = {}) {
     idGenerator: sequentialIds(),
     exporters: [memory],
     onError: () => {},
+    host: false,
+    flushOnExit: false,
+    metricsIntervalMs: 0,
     ...options,
   });
   return { bella, memory };
