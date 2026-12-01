@@ -1,6 +1,6 @@
 {
   "name": "@bella-observability/protocol",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Contrato de dados (payload de ingestão) compartilhado entre a Bella-Observability e o Bella Viewer",
   "license": "MIT",
   "type": "module",
