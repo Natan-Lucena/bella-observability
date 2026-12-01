@@ -1,0 +1,326 @@
+import { LOG_LEVELS } from "@bella-observability/protocol/constants";
+import { and, asc, desc, eq, gte, ilike, inArray, lt, lte, type SQL, sql } from "drizzle-orm";
+import { Router } from "express";
+import { z } from "zod";
+
+import type { Db } from "../db/client.js";
+import { type HistogramData, logs, metrics, spans } from "../db/schema.js";
+import { ApiError, parseOr400 } from "./errors.js";
+import { ownedProjectId } from "./projects.js";
+
+const HOUR = 60 * 60 * 1000;
+
+const Window = z.object({
+  from: z.iso.datetime().pipe(z.coerce.date()).optional(),
+  to: z.iso.datetime().pipe(z.coerce.date()).optional(),
+});
+const Limit = z.coerce.number().int().min(1).max(200).default(50);
+
+const LogsQuery = Window.extend({
+  level: z
+    .string()
+    .transform((value) => value.split(","))
+    .pipe(z.array(z.enum(LOG_LEVELS)))
+    .optional(),
+  q: z.string().trim().min(1).max(200).optional(),
+  service: z.string().optional(),
+  traceId: z.string().optional(),
+  cursor: z.string().optional(),
+  limit: Limit,
+});
+
+const TracesQuery = Window.extend({
+  service: z.string().optional(),
+  status: z.enum(["ok", "error"]).optional(),
+  cursor: z.iso.datetime().pipe(z.coerce.date()).optional(),
+  limit: Limit,
+});
+
+const SeriesQuery = Window.extend({
+  buckets: z.coerce.number().int().min(1).max(500).default(60),
+});
+
+/** Cursor opaco da paginação de logs: posição `(timestamp, id)` do último item recebido. */
+const encodeCursor = (timestamp: Date, id: number) =>
+  Buffer.from(`${timestamp.toISOString()}|${id}`).toString("base64url");
+
+function decodeCursor(cursor: string): { timestamp: Date; id: number } {
+  const [iso, id] = Buffer.from(cursor, "base64url").toString().split("|");
+  const timestamp = new Date(iso ?? "");
+  if (Number.isNaN(timestamp.getTime()) || !Number.isInteger(Number(id))) {
+    throw new ApiError("validation_error", "cursor inválido");
+  }
+  return { timestamp, id: Number(id) };
+}
+
+const iso = (date: Date) => date.toISOString();
+
+/** Consultas do painel (V03–V06), montadas em `/api/projects/:projectId`, com JWT. */
+export function queriesRouter(db: Db): Router {
+  const router = Router({ mergeParams: true });
+
+  /** Logs mais recentes primeiro, com filtros e paginação por cursor (V03). */
+  router.get("/logs", async (req, res) => {
+    const projectId = await ownedProjectId(db, res, req.params);
+    const query = parseOr400(LogsQuery, req.query);
+    const where: SQL[] = [eq(logs.projectId, projectId)];
+    if (query.level) where.push(inArray(logs.level, query.level));
+    if (query.q) where.push(ilike(logs.message, `%${query.q}%`));
+    if (query.service) where.push(eq(logs.service, query.service));
+    if (query.traceId) where.push(eq(logs.traceId, query.traceId));
+    if (query.from) where.push(gte(logs.timestamp, query.from));
+    if (query.to) where.push(lte(logs.timestamp, query.to));
+    if (query.cursor) {
+      const { timestamp, id } = decodeCursor(query.cursor);
+      where.push(sql`(${logs.timestamp}, ${logs.id}) < (${timestamp}, ${id})`);
+    }
+
+    const rows = await db
+      .select()
+      .from(logs)
+      .where(and(...where))
+      .orderBy(desc(logs.timestamp), desc(logs.id))
+      .limit(query.limit + 1);
+    const page = rows.slice(0, query.limit);
+    const last = page.at(-1);
+
+    res.json({
+      items: page.map(({ projectId: _p, receivedAt: _r, ...log }) => ({
+        ...log,
+        timestamp: iso(log.timestamp),
+      })),
+      nextCursor: rows.length > query.limit && last ? encodeCursor(last.timestamp, last.id) : null,
+    });
+  });
+
+  /** Lista de traces, um por linha, mais recentes primeiro (V04). */
+  router.get("/traces", async (req, res) => {
+    const projectId = await ownedProjectId(db, res, req.params);
+    const query = parseOr400(TracesQuery, req.query);
+    const where: SQL[] = [eq(spans.projectId, projectId)];
+    if (query.from) where.push(gte(spans.startTime, query.from));
+    if (query.to) where.push(lte(spans.startTime, query.to));
+    if (query.service) where.push(eq(spans.service, query.service));
+
+    const start = sql<Date>`min(${spans.startTime})`.mapWith(spans.startTime);
+    const hasError = sql<boolean>`bool_or(${spans.statusCode} = 'error')`;
+    const having: SQL[] = [];
+    if (query.cursor) having.push(lt(start, query.cursor));
+    if (query.status) having.push(query.status === "error" ? hasError : sql`not ${hasError}`);
+
+    const rows = await db
+      .select({
+        traceId: spans.traceId,
+        startTime: start,
+        durationMs:
+          sql<number>`extract(epoch from (max(${spans.endTime}) - min(${spans.startTime}))) * 1000`.mapWith(
+            Number,
+          ),
+        rootName: sql<string>`coalesce(
+          (array_agg(${spans.name} order by ${spans.startTime}) filter (where ${spans.parentSpanId} is null))[1],
+          (array_agg(${spans.name} order by ${spans.startTime}))[1])`,
+        services: sql<string[]>`array_agg(distinct ${spans.service})`,
+        spanCount: sql<number>`count(*)`.mapWith(Number),
+        hasError,
+      })
+      .from(spans)
+      .where(and(...where))
+      .groupBy(spans.traceId)
+      .having(having.length > 0 ? and(...having) : undefined)
+      .orderBy(desc(start))
+      .limit(query.limit + 1);
+    const page = rows.slice(0, query.limit);
+
+    res.json({
+      items: page.map((trace) => ({
+        ...trace,
+        startTime: iso(trace.startTime),
+        status: trace.hasError ? "error" : "ok",
+      })),
+      nextCursor: rows.length > query.limit ? iso(page.at(-1)!.startTime) : null,
+    });
+  });
+
+  /** Um trace completo: todos os spans (para o waterfall) e os logs ligados a ele (V05). */
+  router.get("/traces/:traceId", async (req, res) => {
+    const projectId = await ownedProjectId(db, res, req.params);
+    const { traceId } = parseOr400(z.object({ traceId: z.string().min(1) }), req.params);
+    const [spanRows, logRows] = await Promise.all([
+      db
+        .select()
+        .from(spans)
+        .where(and(eq(spans.projectId, projectId), eq(spans.traceId, traceId)))
+        .orderBy(asc(spans.startTime)),
+      db
+        .select()
+        .from(logs)
+        .where(and(eq(logs.projectId, projectId), eq(logs.traceId, traceId)))
+        .orderBy(asc(logs.timestamp), asc(logs.id)),
+    ]);
+    if (spanRows.length === 0 && logRows.length === 0) {
+      throw new ApiError("not_found", "trace não encontrado");
+    }
+    res.json({
+      traceId,
+      spans: spanRows.map(({ projectId: _p, receivedAt: _r, ...span }) => ({
+        ...span,
+        startTime: iso(span.startTime),
+        endTime: iso(span.endTime),
+      })),
+      logs: logRows.map(({ projectId: _p, receivedAt: _r, ...log }) => ({
+        ...log,
+        timestamp: iso(log.timestamp),
+      })),
+    });
+  });
+
+  /** Métricas que o projeto já enviou (V06). */
+  router.get("/metrics", async (req, res) => {
+    const projectId = await ownedProjectId(db, res, req.params);
+    const lastSeen = sql<Date>`max(${metrics.timestamp})`.mapWith(metrics.timestamp);
+    const rows = await db
+      .select({ name: metrics.name, type: metrics.type, unit: metrics.unit, lastSeen })
+      .from(metrics)
+      .where(eq(metrics.projectId, projectId))
+      .groupBy(metrics.name, metrics.type, metrics.unit)
+      .orderBy(asc(metrics.name));
+    res.json({ items: rows.map((row) => ({ ...row, lastSeen: iso(row.lastSeen) })) });
+  });
+
+  /**
+   * Série temporal de uma métrica, em `buckets` intervalos iguais (V06). Padrão: última hora.
+   * counter = soma do intervalo; gauge = último valor; histogram = contagem, média, p50 e p95.
+   */
+  router.get("/metrics/:name", async (req, res) => {
+    const projectId = await ownedProjectId(db, res, req.params);
+    const { name } = parseOr400(z.object({ name: z.string().min(1) }), req.params);
+    const query = parseOr400(SeriesQuery, req.query);
+    const to = query.to ?? new Date();
+    const from = query.from ?? new Date(to.getTime() - HOUR);
+
+    const points = await db
+      .select()
+      .from(metrics)
+      .where(
+        and(
+          eq(metrics.projectId, projectId),
+          eq(metrics.name, name),
+          gte(metrics.timestamp, from),
+          lte(metrics.timestamp, to),
+        ),
+      )
+      .orderBy(asc(metrics.timestamp))
+      .limit(20_000);
+    if (points.length === 0) throw new ApiError("not_found", "sem dados dessa métrica no período");
+
+    const type = points[0]!.type;
+    const width = Math.max(1, (to.getTime() - from.getTime()) / query.buckets);
+    const series = Array.from({ length: query.buckets }, (_, i) => ({
+      start: new Date(from.getTime() + i * width),
+      values: [] as typeof points,
+    }));
+    for (const point of points) {
+      const index = Math.min(
+        query.buckets - 1,
+        Math.floor((point.timestamp.getTime() - from.getTime()) / width),
+      );
+      series[index]!.values.push(point);
+    }
+
+    res.json({
+      name,
+      type,
+      unit: points[0]!.unit,
+      from: iso(from),
+      to: iso(to),
+      points: series.map(({ start, values }) => ({
+        timestamp: iso(start),
+        ...aggregate(type, values),
+      })),
+    });
+  });
+
+  /** Números do Painel: logs, erros, traces e p95 da duração dos traces no período (padrão 24h). */
+  router.get("/summary", async (req, res) => {
+    const projectId = await ownedProjectId(db, res, req.params);
+    const query = parseOr400(Window, req.query);
+    const to = query.to ?? new Date();
+    const from = query.from ?? new Date(to.getTime() - 24 * HOUR);
+
+    const [logStats, spanStats] = await Promise.all([
+      db
+        .select({
+          logs: sql<number>`count(*)`.mapWith(Number),
+          errors: sql<number>`count(*) filter (where ${logs.level} in ('error', 'fatal'))`.mapWith(
+            Number,
+          ),
+        })
+        .from(logs)
+        .where(
+          and(eq(logs.projectId, projectId), gte(logs.timestamp, from), lte(logs.timestamp, to)),
+        ),
+      db
+        .select({
+          traces: sql<number>`count(distinct ${spans.traceId})`.mapWith(Number),
+          errorTraces:
+            sql<number>`count(distinct ${spans.traceId}) filter (where ${spans.statusCode} = 'error')`.mapWith(
+              Number,
+            ),
+          p95DurationMs: sql<
+            number | null
+          >`percentile_cont(0.95) within group (order by ${spans.durationMs}) filter (where ${spans.parentSpanId} is null)`.mapWith(
+            (value) => (value === null ? null : Number(value)),
+          ),
+        })
+        .from(spans)
+        .where(
+          and(eq(spans.projectId, projectId), gte(spans.startTime, from), lte(spans.startTime, to)),
+        ),
+    ]);
+
+    res.json({ from: iso(from), to: iso(to), ...logStats[0], ...spanStats[0] });
+  });
+
+  return router;
+}
+
+type MetricRow = { value: number | null; histogram: HistogramData | null };
+
+function aggregate(type: string, values: MetricRow[]) {
+  if (values.length === 0) return { value: null };
+  if (type === "counter") return { value: values.reduce((sum, p) => sum + (p.value ?? 0), 0) };
+  if (type === "gauge") return { value: values.at(-1)!.value };
+
+  const histograms = values.flatMap((p) => (p.histogram ? [p.histogram] : []));
+  const count = histograms.reduce((sum, h) => sum + h.count, 0);
+  const total = histograms.reduce((sum, h) => sum + h.sum, 0);
+  const merged = mergeBuckets(histograms);
+  return {
+    count,
+    avg: count > 0 ? total / count : null,
+    p50: percentile(merged, count, 0.5),
+    p95: percentile(merged, count, 0.95),
+  };
+}
+
+function mergeBuckets(histograms: HistogramData[]): { bounds: number[]; counts: number[] } {
+  const bounds = histograms[0]?.bounds ?? [];
+  const counts = new Array<number>(bounds.length + 1).fill(0);
+  for (const h of histograms) h.bucketCounts.forEach((n, i) => (counts[i]! += n));
+  return { bounds, counts };
+}
+
+/** Percentil aproximado: limite superior do bucket onde ele cai (o último bucket usa o maior limite). */
+function percentile(
+  { bounds, counts }: { bounds: number[]; counts: number[] },
+  total: number,
+  p: number,
+): number | null {
+  if (total === 0) return null;
+  let seen = 0;
+  for (let i = 0; i < counts.length; i++) {
+    seen += counts[i]!;
+    if (seen >= p * total) return bounds[i] ?? bounds.at(-1) ?? null;
+  }
+  return bounds.at(-1) ?? null;
+}

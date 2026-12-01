@@ -8,6 +8,8 @@ import { generateApiKey } from "../src/auth/api-key.js";
 import type { Db } from "../src/db/client.js";
 import * as schema from "../src/db/schema.js";
 
+export const JWT_SECRET = "segredo-de-teste-com-mais-de-32-caracteres";
+
 const MIGRATIONS = fileURLToPath(new URL("../drizzle", import.meta.url));
 
 /** Postgres real (PGlite, em WebAssembly) em memória, com as migrations aplicadas. */

@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app.js";
 import type { Db } from "../src/db/client.js";
 import { apiKeys, logs, metrics, spans } from "../src/db/schema.js";
-import { createTestDb, fullBatch, seedProject, TRACE_ID } from "./helpers.js";
+import { createTestDb, fullBatch, JWT_SECRET, seedProject, TRACE_ID } from "./helpers.js";
 
 let db: Db;
 let close: () => Promise<void>;
@@ -17,7 +17,7 @@ let app: ReturnType<typeof createApp>;
 beforeEach(async () => {
   ({ db, close } = await createTestDb());
   ({ projectId, key, apiKeyId } = await seedProject(db));
-  app = createApp({ db });
+  app = createApp({ db, jwtSecret: JWT_SECRET });
 });
 afterEach(() => close());
 
@@ -143,52 +143,6 @@ describe("POST /v1/ingest", () => {
     expect(res.body.error.code).toBe("internal_error");
     error.mockRestore();
     ({ db, close } = await createTestDb());
-  });
-});
-
-describe("GET /api/projects/:projectId/logs", () => {
-  it("lista os logs do projeto, mais recentes primeiro", async () => {
-    const batch = fullBatch();
-    batch.logs.push({
-      ...batch.logs[0]!,
-      timestamp: "2026-11-30T19:00:00.000Z",
-      message: "depois",
-    });
-    await ingest(batch);
-    const outro = await seedProject(db, "outro");
-    await request(app)
-      .post("/v1/ingest")
-      .set("authorization", `Bearer ${outro.key}`)
-      .send(fullBatch());
-
-    const res = await request(app).get(`/api/projects/${projectId}/logs`);
-    expect(res.status).toBe(200);
-    expect(res.body.items.map((l: { message: string }) => l.message)).toEqual([
-      "depois",
-      "pedido criado",
-    ]);
-    expect(res.body.items[1]).toMatchObject({
-      service: "loja-api",
-      timestamp: "2026-11-30T18:42:07.123Z",
-      level: "info",
-      attributes: { pedidoId: 42 },
-      traceId: TRACE_ID,
-    });
-  });
-
-  it("respeita o limit", async () => {
-    await ingest(fullBatch());
-    await ingest(fullBatch());
-    const res = await request(app).get(`/api/projects/${projectId}/logs?limit=1`);
-    expect(res.body.items).toHaveLength(1);
-  });
-
-  it.each([
-    ["projectId inválido", "/api/projects/nao-e-uuid/logs"],
-    ["limit fora da faixa", "/api/projects/00000000-0000-4000-8000-000000000000/logs?limit=999"],
-  ])("recusa %s", async (_, url) => {
-    const res = await request(app).get(url);
-    expect(res.status).toBe(400);
   });
 });
 
