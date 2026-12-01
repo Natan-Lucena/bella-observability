@@ -231,6 +231,8 @@ Viewer mostra os logs, traces e métricas que chegarem. `[decisão]`
 | 2026-11-30 | Q25: fluxos de conta: **só cadastro e login** |
 | 2026-11-30 | Q26: front com **Tailwind + shadcn/ui + Recharts** (+ TanStack Query e React Router `[proposta]`) |
 | 2026-11-30 | Visual do front **igual ao do bella-review-web**: Tailwind v4 com tokens no `@theme`, tema escuro, Geist, componentes próprios no estilo shadcn (sem instalar o shadcn), como o projeto de referência. Detalhes em [`front-design.md`](front-design.md) |
+| 2026-11-30 | Logo e favicon da Bella **reaproveitados do bella-review-web** (`assets/`) |
+| 2026-11-30 | Ordem: **lib e back completos antes do front**; até lá, validação por testes e `requests.http` (ver [`roadmap.md`](roadmap.md)) |
 | 2026-11-30 | Q27: JWT guardado em **localStorage** e enviado no header `Authorization` |
 | 2026-11-30 | Q28: lib **publicada de verdade no npm** |
 | 2026-11-30 | Q29: **CI** (build, typecheck, test) **+ publicação automática** no GitHub Actions |

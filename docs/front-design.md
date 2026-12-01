@@ -163,5 +163,13 @@ Todos com a receita do bella-review-web; os marcados `[adaptação]` são novos,
 
 ## 8. Logo
 
-O bella-review-web já tem a Bella desenhada em `public/logo.png` (também usada como favicon). `[proposta]`:
-reaproveitar o mesmo arquivo no Viewer para manter a identidade. **Depende de autorização da dupla.**
+A Bella desenhada do bella-review-web é reaproveitada no Viewer `[decisão]`. Os arquivos já estão no repo:
+
+| Arquivo | Uso |
+|---|---|
+| `assets/bella-logo.png` | Logo do header e das telas de login/cadastro (copiar para `apps/viewer-web/public/logo.png` no M6) |
+| `assets/bella-favicon.png` | Favicon (copiar para `apps/viewer-web/public/favicon.png` no M6) |
+
+Como no projeto de referência, o logo é **decorativo**: `alt=""` e `aria-hidden="true"`.
+
+> O front só é construído no **M6**, depois que a lib e a API estiverem completas (ver [`roadmap.md`](roadmap.md)).

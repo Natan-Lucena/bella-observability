@@ -18,7 +18,7 @@ Guia para quem (humano ou agente) trabalhar neste repositório.
 | Arquivo | Conteúdo |
 |---|---|
 | `docs/features.md` | Mapa de features (IDs `F`, `V`, `E`), prioridades, decisões tomadas e perguntas em aberto (`Q`) |
-| `docs/roadmap.md` | **Ordem de implementação** (marcos M0–M7, tarefas e critério de "pronto"). Seguir esta sequência |
+| `docs/roadmap.md` | **Ordem de implementação** (marcos M0–M8, tarefas e critério de "pronto"). Seguir esta sequência. **O front (M6) só começa depois que a lib e o back estiverem completos (M5)** |
 | `docs/front-design.md` | Guia de estilo do Viewer, copiado do bella-review-web (tokens, componentes, telas) |
 | `README.md` | Diagramas da arquitetura planejada + instruções de uso |
 | `packages/protocol/src/index.ts` | Contrato de dados lib ↔ Viewer (payload de `POST /v1/ingest`) |
