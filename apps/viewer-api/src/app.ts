@@ -9,6 +9,7 @@ import { ApiError, errorHandler } from "./http/errors.js";
 import { ingestRouter } from "./http/ingest.js";
 import { projectsRouter } from "./http/projects.js";
 import { queriesRouter } from "./http/queries.js";
+import { DEFAULT_INGEST_RATE_LIMIT } from "./http/rate-limit.js";
 
 /** Dependências da aplicação (injetadas para permitir testar com PGlite). */
 export interface AppDeps {
@@ -17,6 +18,8 @@ export interface AppDeps {
   jwtSecret: string;
   /** Segredo da Vercel Cron. Sem ele, a rota de limpeza fica desligada. */
   cronSecret?: string | undefined;
+  /** Requisições de ingestão por minuto, por projeto. Padrão: 600. */
+  ingestRateLimit?: number | undefined;
   /** Relógio (para testar a retenção). */
   now?: () => Date;
 }
@@ -25,7 +28,13 @@ export interface AppDeps {
 const BODY_LIMIT = "4.5mb";
 
 /** Monta a aplicação Express. Separada do `server.ts` para rodar local, em testes e na Vercel. */
-export function createApp({ db, jwtSecret, cronSecret, now = () => new Date() }: AppDeps): Express {
+export function createApp({
+  db,
+  jwtSecret,
+  cronSecret,
+  ingestRateLimit = DEFAULT_INGEST_RATE_LIMIT,
+  now = () => new Date(),
+}: AppDeps): Express {
   const jwt = new JwtService(jwtSecret);
   const app = express();
   app.disable("x-powered-by");
@@ -36,7 +45,7 @@ export function createApp({ db, jwtSecret, cronSecret, now = () => new Date() }:
   });
 
   // Lib → Viewer (API key)
-  app.use(INGEST_PATH, ingestRouter(db));
+  app.use(INGEST_PATH, ingestRouter(db, { rateLimit: ingestRateLimit, now }));
 
   // Painel (JWT)
   app.use("/api/auth", authRouter(db, jwt));

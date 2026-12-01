@@ -2,7 +2,7 @@ import { lt } from "drizzle-orm";
 import { Router } from "express";
 
 import type { Db } from "../db/client.js";
-import { logs, metrics, spans } from "../db/schema.js";
+import { ingestWindows, logs, metrics, spans } from "../db/schema.js";
 import { ApiError } from "./errors.js";
 
 /** Eventos mais antigos que isso são apagados (decisão Q13). */
@@ -26,6 +26,10 @@ export function cronRouter(db: Db, cronSecret: string | undefined, now: () => Da
       db.delete(logs).where(lt(logs.timestamp, cutoff)).returning({ id: logs.id }),
       db.delete(spans).where(lt(spans.startTime, cutoff)).returning({ id: spans.spanId }),
       db.delete(metrics).where(lt(metrics.timestamp, cutoff)).returning({ id: metrics.id }),
+      // Contadores do rate limiting só importam no minuto corrente.
+      db
+        .delete(ingestWindows)
+        .where(lt(ingestWindows.windowStart, new Date(now().getTime() - 3600_000))),
     ]);
     res.json({
       cutoff: cutoff.toISOString(),

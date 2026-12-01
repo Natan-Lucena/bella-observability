@@ -14,7 +14,7 @@
     "test:coverage": "vitest run --coverage && pnpm --filter @bella-observability/viewer-web test",
     "changeset": "changeset",
     "version-packages": "changeset version",
-    "release": "pnpm build && changeset publish",
+    "release": "pnpm -r --filter \"./packages/*\" build && changeset publish",
     "clean": "pnpm -r exec rm -rf dist",
     "demo": "node scripts/demo.mjs"
   },

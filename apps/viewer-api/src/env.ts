@@ -7,6 +7,8 @@ const EnvSchema = z.object({
   JWT_SECRET: z.string().min(32, "JWT_SECRET precisa ter pelo menos 32 caracteres"),
   /** Segredo da Vercel Cron (rota de limpeza). Opcional em desenvolvimento. */
   CRON_SECRET: z.string().min(16).optional(),
+  /** Requisições de ingestão por minuto, por projeto. */
+  INGEST_RATE_LIMIT: z.coerce.number().int().positive().optional(),
 });
 
 /** Variáveis de ambiente da API. */

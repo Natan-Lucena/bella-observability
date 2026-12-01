@@ -11,7 +11,8 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx --conditions=@bella-observability/source --env-file=.env src/db/migrate.ts",
     "seed": "tsx --conditions=@bella-observability/source --env-file=.env src/scripts/seed.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "build": "tsup"
   },
   "dependencies": {
     "@bella-observability/protocol": "workspace:^",
@@ -29,6 +30,7 @@
     "@types/supertest": "^7.2.1",
     "drizzle-kit": "^0.31.11",
     "supertest": "^7.3.2",
+    "tsup": "^9.0.0",
     "tsx": "^4.23.15"
   }
 }
