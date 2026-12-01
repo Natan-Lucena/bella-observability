@@ -1,6 +1,6 @@
 {
   "name": "@bella-observability/core",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Núcleo da Bella-Observability, biblioteca de observabilidade para TypeScript",
   "license": "MIT",
   "type": "module",
