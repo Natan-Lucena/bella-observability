@@ -48,10 +48,11 @@ um aparece. Serve de base para a seção **d** do relatório.
 
 ## Demonstração do reuso (seções 2.e e 3.c)
 
-| Contexto                   | Como reusa a lib                             | Onde                                                                          |
-| -------------------------- | -------------------------------------------- | ----------------------------------------------------------------------------- |
-| API web (Express)          | Middleware + decorators + `redact()`         | [`examples/express-api`](../examples/express-api)                             |
-| Worker de linha de comando | API funcional + `instrumentFetch` + métricas | [`examples/worker-cli`](../examples/worker-cli)                               |
-| O próprio Viewer recebendo | A API valida com o `protocol`                | [`apps/viewer-api/src/http/ingest.ts`](../apps/viewer-api/src/http/ingest.ts) |
+| Contexto                   | Como reusa a lib                                                                               | Onde                                                                              |
+| -------------------------- | ---------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| API web (Express)          | Middleware + decorators + `redact()`                                                           | [`examples/express-api`](../examples/express-api)                                 |
+| Worker de linha de comando | API funcional + `instrumentFetch` + métricas                                                   | [`examples/worker-cli`](../examples/worker-cli)                                   |
+| O próprio Viewer recebendo | A API valida com o `protocol`                                                                  | [`apps/viewer-api/src/http/ingest.ts`](../apps/viewer-api/src/http/ingest.ts)     |
+| O próprio Viewer observado | Middleware, spans do Postgres, métricas de negócio e um **processor próprio** (`normalizeIds`) | [`apps/viewer-api/src/observability.ts`](../apps/viewer-api/src/observability.ts) |
 
 `pnpm demo` roda os dois exemplos com keys diferentes e mostra um único trace atravessando o worker e a API.

@@ -3,6 +3,7 @@ import { Router } from "express";
 
 import type { Db } from "../db/client.js";
 import { ingestWindows, logs, metrics, spans } from "../db/schema.js";
+import { observer } from "../observability.js";
 import { ApiError } from "./errors.js";
 
 /** Eventos mais antigos que isso são apagados (decisão Q13). */
@@ -31,14 +32,13 @@ export function cronRouter(db: Db, cronSecret: string | undefined, now: () => Da
         .delete(ingestWindows)
         .where(lt(ingestWindows.windowStart, new Date(now().getTime() - 3600_000))),
     ]);
-    res.json({
-      cutoff: cutoff.toISOString(),
-      deleted: {
-        logs: deletedLogs.length,
-        spans: deletedSpans.length,
-        metrics: deletedMetrics.length,
-      },
-    });
+    const deleted = {
+      logs: deletedLogs.length,
+      spans: deletedSpans.length,
+      metrics: deletedMetrics.length,
+    };
+    observer()?.logger.info("limpeza de retenção concluída", { cutoff, deleted });
+    res.json({ cutoff: cutoff.toISOString(), deleted });
   });
 
   return router;

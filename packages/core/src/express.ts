@@ -26,10 +26,33 @@ export interface BellaMiddlewareOptions {
   logRequests?: boolean;
 }
 
+/**
+ * Guarda o `req.baseUrl` do momento em que a rota casa. O Express restaura o `baseUrl` ao sair de
+ * cada `Router`; lido só no fim da resposta, ele perderia o prefixo (`/login` em vez de
+ * `/api/auth/login`).
+ */
+function captureRouteBase(req: Request): () => string | undefined {
+  let route: unknown = req.route;
+  let base: string | undefined;
+  Object.defineProperty(req, "route", {
+    configurable: true,
+    enumerable: true,
+    get: () => route,
+    set(value: unknown) {
+      route = value;
+      base = req.baseUrl;
+    },
+  });
+  return () => base;
+}
+
 /** Rota "modelo" da requisição (ex.: `/pedidos/:id`), para agrupar as URLs parecidas. */
-function routeOf(req: Request): string | undefined {
+function routeOf(req: Request, base: string | undefined): string | undefined {
   const path = (req.route as { path?: unknown } | undefined)?.path;
-  return typeof path === "string" ? `${req.baseUrl ?? ""}${path}` : undefined;
+  if (typeof path !== "string") return undefined;
+  const prefix = base ?? req.baseUrl ?? "";
+  // Rota "/" de um Router montado em /pedidos: /pedidos, e não /pedidos/
+  return prefix && path === "/" ? prefix : `${prefix}${path}`;
 }
 
 /**
@@ -52,6 +75,7 @@ export function bellaMiddleware(options: BellaMiddlewareOptions = {}): RequestHa
     }
 
     const start = bella.clock.now().getTime();
+    const routeBase = captureRouteBase(req);
     const parent = extractTraceContext(req.headers);
     const span = bella.tracer.startSpan(`${req.method} ${req.path}`, {
       kind: "server",
@@ -62,7 +86,7 @@ export function bellaMiddleware(options: BellaMiddlewareOptions = {}): RequestHa
     res.locals.bellaSpan = span;
 
     res.once("finish", () => {
-      const route = routeOf(req);
+      const route = routeOf(req, routeBase());
       const status = res.statusCode;
       const durationMs = bella.clock.now().getTime() - start;
       if (route) span.updateName(`${req.method} ${route}`);
