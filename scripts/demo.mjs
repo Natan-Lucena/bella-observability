@@ -110,9 +110,9 @@ try {
     BELLA_ENDPOINT: VIEWER,
   });
   await new Promise((resolve) => worker.once("exit", resolve));
-  // A loja-api envia em lotes a cada 1s. No Windows não há SIGTERM para encerrá-la com calma,
-  // então esperamos o próximo envio antes de derrubar o processo.
-  await sleep(2500);
+  // A loja-api envia eventos a cada 1 s e métricas a cada 2 s. No Windows não há SIGTERM para
+  // encerrá-la com calma, então esperamos os próximos envios antes de derrubar o processo.
+  await sleep(3500);
 } finally {
   stop(api);
 }

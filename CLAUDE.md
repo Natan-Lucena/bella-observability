@@ -58,8 +58,8 @@ arquitetura, atualize também o diagrama correspondente no README.
   4 MB em `MAX_BATCH_BYTES`), e conexões via driver serverless do Neon.
 - Duas autenticações: **JWT stateless** em `localStorage`, válido por 7 dias (usuário no painel) e **API key** (lib no
   `/v1/ingest`). Guardar só o **hash**: scrypt (`node:crypto`) para senha, SHA-256 para API key.
-- Front: **mesmo visual do bella-review-web** (Tailwind v4 + tokens `@theme`, tema escuro, Geist,
-  componentes próprios estilo shadcn, Recharts). **Nunca** usar cores cruas do Tailwind; só os tokens de
+- Front (`apps/viewer-web`): **estilo Apple** do design gerado no Claude Design; tokens e classes em
+  `src/index.css`, gráficos em SVG próprio. **Nunca** usar cores cruas do Tailwind; só os tokens de
   `docs/front-design.md`.
 
 ### Decisões da lib que afetam o código

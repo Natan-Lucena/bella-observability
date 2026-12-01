@@ -13,6 +13,8 @@ const bella = createBella({
   version: "1.0.0",
   // Senhas, tokens e CPFs nunca saem da aplicação.
   processors: [redact()],
+  // Na demo, as métricas vão a cada 2 s (o padrão é 10 s) para aparecerem logo no Viewer.
+  metricsIntervalMs: 2000,
 });
 
 const pedidos = new PedidoService();
