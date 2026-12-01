@@ -5,6 +5,7 @@ import { z } from "zod";
 import { generateApiKey } from "../auth/api-key.js";
 import type { Db } from "../db/client.js";
 import { apiKeys, projects } from "../db/schema.js";
+import { observer } from "../observability.js";
 import { userIdOf } from "./auth.js";
 import { ApiError, parseOr400 } from "./errors.js";
 
@@ -62,6 +63,7 @@ export function projectsRouter(db: Db): Router {
       .insert(projects)
       .values({ userId: userIdOf(res), name })
       .returning(projectColumns);
+    observer()?.metrics.counter("projects_created").add();
     res.status(201).json({ project, apiKey: await createKey(db, project!.id) });
   });
 

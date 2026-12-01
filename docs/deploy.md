@@ -61,6 +61,8 @@ Passos:
 | `JWT_SECRET`        | Gere com `node -e "console.log(crypto.randomBytes(32).toString('hex'))"`     |
 | `CRON_SECRET`       | Gere do mesmo jeito; a Vercel Cron o envia sozinha no header `Authorization` |
 | `INGEST_RATE_LIMIT` | Opcional; padrão 600 requisições por minuto por projeto                      |
+| `BELLA_API_KEY`     | Opcional: key de um projeto do próprio Viewer, para observar a API           |
+| `BELLA_ENDPOINT`    | Opcional, junto com a key: a URL do próprio site (`https://...vercel.app`)   |
 
 4. _Deploy_.
 

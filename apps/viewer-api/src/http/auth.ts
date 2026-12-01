@@ -6,6 +6,7 @@ import type { JwtService } from "../auth/jwt.js";
 import { hashPassword, verifyPassword } from "../auth/password.js";
 import type { Db } from "../db/client.js";
 import { users } from "../db/schema.js";
+import { observer, traced } from "../observability.js";
 import { ApiError, parseOr400 } from "./errors.js";
 
 const CredentialsSchema = z.object({
@@ -40,10 +41,11 @@ export function authRouter(db: Db, jwt: JwtService): Router {
     const { email, password } = parseOr400(CredentialsSchema, req.body);
     const [user] = await db
       .insert(users)
-      .values({ email, passwordHash: await hashPassword(password) })
+      .values({ email, passwordHash: await traced("scrypt.hash", () => hashPassword(password)) })
       .onConflictDoNothing({ target: users.email })
       .returning({ id: users.id, email: users.email });
     if (!user) throw new ApiError("conflict", "já existe uma conta com esse e-mail");
+    observer()?.metrics.counter("auth_signups").add();
     res.status(201).json({ user, token: await jwt.sign(user.id) });
   });
 
@@ -51,7 +53,12 @@ export function authRouter(db: Db, jwt: JwtService): Router {
     const { email, password } = parseOr400(CredentialsSchema, req.body);
     const [user] = await db.select().from(users).where(eq(users.email, email)).limit(1);
     // Mesma mensagem para e-mail inexistente e senha errada: não revela quais e-mails têm conta.
-    if (!user || !(await verifyPassword(password, user.passwordHash))) {
+    const valid =
+      user && (await traced("scrypt.verify", () => verifyPassword(password, user.passwordHash)));
+    observer()
+      ?.metrics.counter("auth_logins")
+      .add(1, { result: valid ? "ok" : "invalid_credentials" });
+    if (!user || !valid) {
       throw new ApiError("invalid_credentials", "e-mail ou senha incorretos");
     }
     res.json({ user: { id: user.id, email: user.email }, token: await jwt.sign(user.id) });

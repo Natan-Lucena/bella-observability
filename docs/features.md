@@ -255,6 +255,7 @@ Viewer mostra os logs, traces e métricas que chegarem. `[decisão]`
 
 | 2026-11-30 | Q31: propagação com **dois headers**, `x-bella-trace-id` e `x-bella-parent-span-id` |
 | 2026-11-30 | Q32: JWT expira em **7 dias** |
+| 2026-12-01 | A **Viewer API é observada pela própria lib** (dogfooding), ligada por `BELLA_API_KEY` + `BELLA_ENDPOINT`; os lotes que ela envia ao próprio `/v1/ingest` rodam silenciados (sem laço) e, na Vercel, o envio vai para o `waitUntil` |
 | 2026-11-30 | Q33: escopo npm **`@bella-observability`**. Em 30/11, `@bella-observability/core` não existe no registry (404); **falta criar a org** em npmjs.com e confirmar que o nome está livre |
 
 ### Em aberto

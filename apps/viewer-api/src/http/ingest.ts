@@ -6,6 +6,7 @@ import { Router } from "express";
 import { hashApiKey, parseBearerApiKey } from "../auth/api-key.js";
 import type { Db } from "../db/client.js";
 import { apiKeys, logs, metrics, spans } from "../db/schema.js";
+import { observer } from "../observability.js";
 import { ApiError } from "./errors.js";
 import { consumeIngestQuota } from "./rate-limit.js";
 
@@ -25,6 +26,7 @@ export function ingestRouter(db: Db, options: IngestOptions): Router {
 
     const retryAfter = await consumeIngestQuota(db, projectId, options.rateLimit, options.now());
     if (retryAfter !== null) {
+      observer()?.metrics.counter("ingest_rate_limited").add(1, { project: projectId });
       res.set("retry-after", String(retryAfter));
       throw new ApiError(
         "rate_limited",
@@ -125,6 +127,24 @@ export function ingestRouter(db: Db, options: IngestOptions): Router {
         );
       }
     });
+
+    const bella = observer();
+    if (bella) {
+      const counter = bella.metrics.counter("ingest_events", { unit: "events" });
+      if (logRecords.length > 0)
+        counter.add(logRecords.length, { type: "logs", service: resource.service });
+      if (spanRecords.length > 0)
+        counter.add(spanRecords.length, { type: "spans", service: resource.service });
+      if (points.length > 0)
+        counter.add(points.length, { type: "metrics", service: resource.service });
+      bella.tracer.activeSpan()?.setAttributes({
+        "bella.project_id": projectId,
+        "bella.service": resource.service,
+        "bella.logs": logRecords.length,
+        "bella.spans": spanRecords.length,
+        "bella.metrics": points.length,
+      });
+    }
 
     const accepted: IngestAccepted = {
       accepted: { logs: logRecords.length, spans: spanRecords.length, metrics: points.length },

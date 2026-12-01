@@ -1,8 +1,10 @@
 import { createApp } from "./app.js";
 import { createDb } from "./db/client.js";
 import { loadEnv } from "./env.js";
+import { setupObservability } from "./observability.js";
 
 const env = loadEnv();
+const bella = setupObservability();
 const { db, close } = createDb(env.DATABASE_URL);
 const server = createApp({
   db,
@@ -14,7 +16,7 @@ const server = createApp({
 });
 
 const stop = () => {
-  server.close(() => void close());
+  server.close(() => void Promise.all([close(), bella?.shutdown()]));
 };
 process.on("SIGINT", stop);
 process.on("SIGTERM", stop);

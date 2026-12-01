@@ -46,13 +46,19 @@ describe("express + fetch: propagação entre serviços", () => {
     const { bella, memory } = testBella();
     const app = express();
     app.use(bellaMiddleware({ bella }));
-    app.get("/pedidos/:id", (_req, res) => {
+    // Num Router: a rota no span precisa manter o prefixo de montagem (/pedidos).
+    const pedidos = express.Router();
+    pedidos.get("/:id", (_req, res) => {
       bella.logger.info("buscando pedido");
       res.json({ ok: true });
     });
-    app.get("/erro", () => {
+    app.use("/pedidos", pedidos);
+    // Erro dentro de um Router: o next(err) sai dele e o Express restaura o baseUrl.
+    const erros = express.Router();
+    erros.get("/", () => {
       throw new Error("quebrou");
     });
+    app.use("/erro", erros);
     app.use(bellaErrorHandler());
 
     const server = app.listen(0);

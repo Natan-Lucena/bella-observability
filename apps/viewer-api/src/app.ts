@@ -10,6 +10,7 @@ import { ingestRouter } from "./http/ingest.js";
 import { projectsRouter } from "./http/projects.js";
 import { queriesRouter } from "./http/queries.js";
 import { DEFAULT_INGEST_RATE_LIMIT } from "./http/rate-limit.js";
+import { observabilityErrorHandler, observabilityMiddleware } from "./observability.js";
 
 /** Dependências da aplicação (injetadas para permitir testar com PGlite). */
 export interface AppDeps {
@@ -38,6 +39,8 @@ export function createApp({
   const jwt = new JwtService(jwtSecret);
   const app = express();
   app.disable("x-powered-by");
+  // A própria API observada pela Bella (só liga com BELLA_API_KEY e BELLA_ENDPOINT).
+  app.use(observabilityMiddleware());
   app.use(express.json({ limit: BODY_LIMIT }));
 
   app.get("/health", (_req, res) => {
@@ -56,6 +59,7 @@ export function createApp({
   app.use("/api/cron", cronRouter(db, cronSecret, now));
 
   app.use((_req, _res, next) => next(new ApiError("not_found", "rota não encontrada")));
+  app.use(observabilityErrorHandler());
   app.use(errorHandler);
   return app;
 }

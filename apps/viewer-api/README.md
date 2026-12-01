@@ -27,12 +27,36 @@ Para testar a ingestão sem passar pelo cadastro, `pnpm seed` cria usuário, pro
 
 ## Variáveis de ambiente
 
-| Variável       | Obrigatória | Descrição                                                    |
-| -------------- | ----------- | ------------------------------------------------------------ |
-| `DATABASE_URL` | Sim         | Postgres (`postgres://...`); no Neon, com `?sslmode=require` |
-| `JWT_SECRET`   | Sim         | Segredo dos tokens do painel, mínimo 32 caracteres           |
-| `PORT`         | Não         | Padrão `3333`                                                |
-| `CRON_SECRET`  | Não         | Habilita a rota de limpeza da Vercel Cron                    |
+| Variável         | Obrigatória | Descrição                                                                       |
+| ---------------- | ----------- | ------------------------------------------------------------------------------- |
+| `DATABASE_URL`   | Sim         | Postgres (`postgres://...`); no Neon, com `?sslmode=require`                    |
+| `JWT_SECRET`     | Sim         | Segredo dos tokens do painel, mínimo 32 caracteres                              |
+| `PORT`           | Não         | Padrão `3333`                                                                   |
+| `CRON_SECRET`    | Não         | Habilita a rota de limpeza da Vercel Cron                                       |
+| `BELLA_API_KEY`  | Não         | Key de um projeto do próprio Viewer: liga a observabilidade da API (ver abaixo) |
+| `BELLA_ENDPOINT` | Não         | URL do Viewer que recebe esses dados (em produção, o próprio site)              |
+
+## A API observada pela própria Bella
+
+Com `BELLA_API_KEY` e `BELLA_ENDPOINT` definidas, a API usa a `@bella-observability/core` em si mesma
+([`src/observability.ts`](src/observability.ts)) e manda os dados para um projeto do Viewer, como serviço
+`bella-viewer-api`:
+
+- **Traces:** um span por requisição (`bellaMiddleware`), com um span filho por consulta ao Postgres
+  (`SELECT logs`, `INSERT spans`...) e pelo hash de senha (`scrypt.verify`).
+- **Logs:** um por requisição, `warn` em 4xx e `error` em 5xx; a limpeza diária registra o que apagou.
+- **Métricas:** `http_server_duration_ms` por rota e status, `ingest_events` por tipo e serviço,
+  `ingest_rate_limited`, `auth_logins` por resultado, `auth_signups` e `projects_created`.
+
+Cuidados:
+
+- **Sem laço de envio:** os lotes que a API manda para o próprio `/v1/ingest` (reconhecidos pela key dela)
+  rodam silenciados, sem span nem métrica. Senão cada envio geraria outro.
+- **Serverless:** a função congela depois da resposta, então o envio vai para o `waitUntil` da Vercel, sem
+  atrasar a resposta ([`src/vercel.ts`](src/vercel.ts)).
+- **Rotas sem IDs:** um processor próprio (`normalizeIds`) troca os UUIDs por `:id`, para
+  `/api/projects/:id/summary` ser uma rota só nos gráficos.
+- Sem as duas variáveis (testes, dev local), nada é instrumentado.
 
 ## Rotas
 
