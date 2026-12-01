@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  API_KEY_PREFIX,
   INGEST_ERROR_CODES,
   INGEST_PATH,
   LOG_LEVELS,
   MAX_BATCH_BYTES,
+  PARENT_SPAN_ID_HEADER,
   PROTOCOL_VERSION,
+  TRACE_ID_HEADER,
 } from "../src/index.js";
 
 describe("constantes do protocolo", () => {
@@ -27,5 +30,15 @@ describe("constantes do protocolo", () => {
 
   it("não repete códigos de erro", () => {
     expect(new Set(INGEST_ERROR_CODES).size).toBe(INGEST_ERROR_CODES.length);
+  });
+
+  it("usa headers de propagação em minúsculas (HTTP/2 exige)", () => {
+    for (const header of [TRACE_ID_HEADER, PARENT_SPAN_ID_HEADER]) {
+      expect(header).toBe(header.toLowerCase());
+    }
+  });
+
+  it("identifica as API keys pelo prefixo bella_", () => {
+    expect(API_KEY_PREFIX).toBe("bella_");
   });
 });
