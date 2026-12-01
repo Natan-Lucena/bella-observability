@@ -4,10 +4,12 @@
 
 <img src="https://media.giphy.com/media/zHSd0MXEiizh6/giphy.gif" alt="Bella, a dálmata mascote do projeto" width="360" />
 
-*Conheça a Bella: farejando tudo o que acontece na sua aplicação.*
+_Conheça a Bella: farejando tudo o que acontece na sua aplicação._
 
 Biblioteca de observabilidade para TypeScript (logs, métricas e traces) com um painel próprio, o **Bella Viewer**.
 Trabalho 2 de Reuso de Software (QXD0068, UFC Quixadá).
+
+[![CI](https://github.com/Natan-Lucena/bella-observability/actions/workflows/ci.yml/badge.svg)](https://github.com/Natan-Lucena/bella-observability/actions/workflows/ci.yml)
 
 </div>
 
@@ -85,7 +87,7 @@ O `protocol` é o **contrato** entre quem envia (a lib) e quem recebe (o Viewer)
 schemas Zod: o back valida o payload com o mesmo schema que define os tipos usados pela lib.
 
 O adapter Express é um **subpath** do `core` (`import { bellaMiddleware } from "@bella-observability/core/express"`),
-e o `express` é uma *peer dependency* opcional: quem não usa Express não o instala.
+e o `express` é uma _peer dependency_ opcional: quem não usa Express não o instala.
 
 ## 3. Pipeline interno da lib
 
@@ -182,15 +184,15 @@ classDiagram
     HttpExporter <|-- BellaViewerExporter
 ```
 
-| Padrão | Onde |
-|---|---|
-| Facade | `createBella()` esconde a montagem do pipeline |
-| Strategy / Plugin | `Exporter`, `Processor` e `Plugin` são trocáveis |
-| Chain of Responsibility | Processors em cadeia; qualquer um pode descartar o evento |
-| Template Method | `BaseExporter` cuida de batching e retry; a subclasse implementa só `send()` |
-| Decorator | `@Traced`, `@Timed`, `@Counted` |
-| Adapter | Middleware Express |
-| Injeção de dependência | Relógio, gerador de IDs e `fetch` injetáveis |
+| Padrão                  | Onde                                                                         |
+| ----------------------- | ---------------------------------------------------------------------------- |
+| Facade                  | `createBella()` esconde a montagem do pipeline                               |
+| Strategy / Plugin       | `Exporter`, `Processor` e `Plugin` são trocáveis                             |
+| Chain of Responsibility | Processors em cadeia; qualquer um pode descartar o evento                    |
+| Template Method         | `BaseExporter` cuida de batching e retry; a subclasse implementa só `send()` |
+| Decorator               | `@Traced`, `@Timed`, `@Counted`                                              |
+| Adapter                 | Middleware Express                                                           |
+| Injeção de dependência  | Relógio, gerador de IDs e `fetch` injetáveis                                 |
 
 ## 5. Fluxo de ingestão
 
@@ -361,6 +363,10 @@ docs/          # mapa de features e decisões
 ```bash
 pnpm install      # instala dependências
 pnpm build        # gera dist/ (ESM + CJS + .d.ts) de cada pacote
-pnpm typecheck    # checa tipos
+pnpm typecheck    # checa tipos (pacotes + testes)
+pnpm lint         # ESLint
+pnpm format       # Prettier
 pnpm test         # roda os testes (Vitest)
+pnpm test:coverage  # testes + cobertura (mínimo de 80%)
+pnpm changeset    # registra uma mudança para a próxima versão publicada
 ```
