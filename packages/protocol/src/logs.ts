@@ -1,9 +1,7 @@
 import { z } from "zod";
 
+import { LOG_LEVELS } from "./constants.js";
 import { AttributesSchema, IsoTimestampSchema, SpanIdSchema, TraceIdSchema } from "./primitives.js";
-
-/** Níveis de log, do menos para o mais grave. */
-export const LOG_LEVELS = ["debug", "info", "warn", "error", "fatal"] as const;
 
 /** Nível de um log. */
 export const LogLevelSchema = z.enum(LOG_LEVELS);

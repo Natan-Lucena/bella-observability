@@ -1,16 +1,13 @@
 import { z } from "zod";
 
+import { SPAN_KINDS, SPAN_STATUS_CODES } from "./constants.js";
 import { AttributesSchema, IsoTimestampSchema, SpanIdSchema, TraceIdSchema } from "./primitives.js";
 
-/** Papel do span: operação interna, requisição recebida (`server`) ou chamada feita (`client`). */
-export const SPAN_KINDS = ["internal", "server", "client"] as const;
 /** Papel do span. */
 export const SpanKindSchema = z.enum(SPAN_KINDS);
 /** Papel do span. */
 export type SpanKind = z.infer<typeof SpanKindSchema>;
 
-/** Resultado do span: não definido, sucesso ou erro. */
-export const SPAN_STATUS_CODES = ["unset", "ok", "error"] as const;
 /** Código de status do span. */
 export const SpanStatusCodeSchema = z.enum(SPAN_STATUS_CODES);
 /** Código de status do span. */

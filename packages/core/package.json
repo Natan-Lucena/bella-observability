@@ -9,6 +9,7 @@
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
+      "@bella-observability/source": "./src/index.ts",
       "import": {
         "types": "./dist/index.d.ts",
         "default": "./dist/index.js"
@@ -38,5 +39,8 @@
   },
   "engines": {
     "node": ">=20"
+  },
+  "dependencies": {
+    "@bella-observability/protocol": "workspace:^"
   }
 }

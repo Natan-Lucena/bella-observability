@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { SDK_NAME } from "./constants.js";
+
 /**
  * Instante em ISO-8601 UTC, com precisão de milissegundos.
  *
@@ -36,9 +38,6 @@ export type AttributeValue = z.infer<typeof AttributeValueSchema>;
 export const AttributesSchema = z.record(z.string().min(1), AttributeValueSchema);
 /** Atributos de um evento. */
 export type Attributes = z.infer<typeof AttributesSchema>;
-
-/** Nome do SDK que gera os dados. */
-export const SDK_NAME = "@bella-observability/core" as const;
 
 /** Quem está enviando os dados: identifica o serviço dentro do projeto. */
 export const ResourceSchema = z.object({

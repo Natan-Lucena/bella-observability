@@ -1,9 +1,8 @@
 import { z } from "zod";
 
+import type { METRIC_TYPES } from "./constants.js";
 import { AttributesSchema, IsoTimestampSchema } from "./primitives.js";
 
-/** Tipos de métrica suportados. */
-export const METRIC_TYPES = ["counter", "gauge", "histogram"] as const;
 /** Tipo de métrica. */
 export type MetricType = (typeof METRIC_TYPES)[number];
 
