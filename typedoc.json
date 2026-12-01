@@ -1,0 +1,19 @@
+{
+  "$schema": "https://typedoc.org/schema.json",
+  "name": "Bella-Observability",
+  "entryPoints": [
+    "packages/core/src/index.ts",
+    "packages/core/src/express.ts",
+    "packages/protocol/src/index.ts"
+  ],
+  "tsconfig": "tsconfig.json",
+  "out": "docs-api",
+  "readme": "packages/core/README.md",
+  "excludeInternal": true,
+  "excludePrivate": true,
+  "excludeProtected": false,
+  "includeVersion": false,
+  "navigationLinks": {
+    "GitHub": "https://github.com/Natan-Lucena/bella-observability"
+  }
+}

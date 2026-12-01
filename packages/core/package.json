@@ -32,7 +32,8 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "README.md"
   ],
   "sideEffects": false,
   "scripts": {
@@ -67,5 +68,13 @@
     "express": {
       "optional": true
     }
-  }
+  },
+  "keywords": [
+    "observability",
+    "logging",
+    "tracing",
+    "metrics",
+    "typescript",
+    "bella"
+  ]
 }
