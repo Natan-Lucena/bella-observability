@@ -5,6 +5,8 @@ import type { Clock } from "./clock.js";
 import type { BellaError } from "./diagnostics.js";
 import type { Exporter } from "./exporters/exporter.js";
 import type { IdGenerator } from "./ids.js";
+import type { BellaPlugin } from "./plugin.js";
+import type { Processor } from "./processors/processor.js";
 
 /** Nome do arquivo de configuração procurado por padrão no diretório atual. */
 export const DEFAULT_CONFIG_FILE = "bella.config.json";
@@ -34,6 +36,19 @@ export interface BellaOptions {
   configFile?: string | false;
   /** Registra esta instância como global (usada pelos decorators). Padrão: `true`. */
   global?: boolean;
+  /** Transformações aplicadas, em ordem, a todo evento antes dos exporters. */
+  processors?: Processor[];
+  /** Plugins aplicados na criação (equivale a chamar `bella.use()` para cada um). */
+  plugins?: BellaPlugin[];
+  /** Identificação da máquina no `resource`. Padrão: `os.hostname()`. `false` omite. */
+  host?: string | false;
+  /** Intervalo de envio das métricas agregadas, em ms. `0` envia só no `flush()`. Padrão: 10 000. */
+  metricsIntervalMs?: number;
+  /**
+   * Chama `shutdown()` sozinha quando o Node termina o trabalho (`beforeExit`), para não perder
+   * eventos em scripts e workers. Padrão: `true`.
+   */
+  flushOnExit?: boolean;
   /** Relógio (injeção de dependência, útil em testes). */
   clock?: Clock;
   /** Gerador de IDs (injeção de dependência, útil em testes). */

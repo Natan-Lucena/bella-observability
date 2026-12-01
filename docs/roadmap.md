@@ -12,12 +12,12 @@
 | M0 Fundação            | ✅ Concluído                                                                 | #1  |
 | M1 Protocolo           | ✅ Concluído                                                                 | #2  |
 | M2 Fatia vertical      | ✅ Concluído (o item 4.5 do M4 também: a ingestão já grava spans e métricas) | #3  |
-| M3 Lib completa        | ⏳ Próximo                                                                   | —   |
+| M3 Lib completa        | ✅ Concluído                                                                 | #4  |
 | M4 Viewer API completa | ⏳ Próximo (pode andar em paralelo com o M3)                                 | —   |
 | M5–M8                  | —                                                                            | —   |
 
-Ajustes de usabilidade anotados no teste manual do M2, para o M3: no `consoleExporter` pretty, mostrar o
-stack de erros em linhas separadas e a hora no fuso local.
+Os ajustes de usabilidade anotados no M2 (stack de erros em linhas separadas e hora local no
+`consoleExporter`) foram feitos no M3.
 
 ## Estratégia
 
