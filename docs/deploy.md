@@ -1,0 +1,83 @@
+# Publicação e deploy (M7)
+
+Passo a passo do que precisa de conta. O código já está preparado: workflow de release, `vercel.json`,
+função serverless e migrations.
+
+## 1. npm: publicar a lib
+
+1. Em https://www.npmjs.com, crie a organização **`bella-observability`** (gratuita para pacotes públicos).
+2. Em _Access Tokens → Generate New Token → Granular Access Token_:
+   - permissão **Read and write** em _Packages and scopes_, limitada à org `bella-observability`;
+   - copie o token.
+3. No GitHub, em _Settings → Secrets and variables → Actions → New repository secret_:
+   - nome **`NPM_TOKEN`**, valor = o token.
+4. Ainda no GitHub, em _Settings → Actions → General → Workflow permissions_:
+   - marque **Read and write permissions**;
+   - marque **Allow GitHub Actions to create and approve pull requests** (o Changesets abre o PR de versão).
+
+Como publicar uma versão:
+
+1. Os changesets já existentes (`.changeset/*.md`) descrevem a `0.1.0`. A cada push na `main`, o workflow
+   **Release** abre ou atualiza o PR **"chore: versionar pacotes"**, com o CHANGELOG e as versões novas.
+2. Ao mergear esse PR, o workflow publica `@bella-observability/protocol` e `@bella-observability/core` no npm.
+3. Para mudanças futuras: `pnpm changeset` antes de abrir o PR.
+
+Conferir: `npm view @bella-observability/core` mostra a versão publicada.
+
+## 2. Neon: banco de produção
+
+1. Em https://neon.tech, crie um projeto (região mais próxima: _AWS São Paulo_, se disponível).
+2. Copie a **connection string pooled** (o host tem `-pooler`), com `?sslmode=require` no final.
+3. Rode as migrations a partir da sua máquina:
+
+```bash
+cd apps/viewer-api
+DATABASE_URL="postgres://...-pooler.../neondb?sslmode=require" JWT_SECRET=qualquer-coisa-com-32-caracteres-ok pnpm db:migrate
+```
+
+(O `JWT_SECRET` aqui só satisfaz a validação do `.env`; a migration não o usa.)
+
+## 3. Vercel: front e API no mesmo projeto
+
+O repositório inteiro vira **um único projeto** na Vercel:
+
+- **Front:** arquivos estáticos de `apps/viewer-web/dist`.
+- **API:** a função serverless `api/index.js`, que é a Viewer API empacotada num arquivo só.
+- **Rotas:** `/api/*`, `/v1/*` e `/health` vão para a função; o resto, para o front.
+- **Cron:** uma vez por dia (04:00 UTC), chama `/api/cron/cleanup`, que apaga eventos com mais de 30 dias.
+
+Por estarem no mesmo domínio, não há CORS. O endereço que o painel mostra para configurar a lib
+(`BELLA_ENDPOINT`) já é o do próprio site.
+
+Passos:
+
+1. Em https://vercel.com, _Add New → Project_ e importe o repositório `bella-observability`.
+2. **Root Directory**: deixe a raiz do repositório. O `vercel.json` já define install, build e saída.
+3. Em _Environment Variables_:
+
+| Variável            | Valor                                                                        |
+| ------------------- | ---------------------------------------------------------------------------- |
+| `DATABASE_URL`      | A connection string pooled do Neon                                           |
+| `JWT_SECRET`        | Gere com `node -e "console.log(crypto.randomBytes(32).toString('hex'))"`     |
+| `CRON_SECRET`       | Gere do mesmo jeito; a Vercel Cron o envia sozinha no header `Authorization` |
+| `INGEST_RATE_LIMIT` | Opcional; padrão 600 requisições por minuto por projeto                      |
+
+4. _Deploy_.
+
+Conferir:
+
+```bash
+curl https://SEU-PROJETO.vercel.app/health           # {"status":"ok"}
+```
+
+Depois: abra o site, crie a conta, crie um projeto, copie a key e rode a demo apontando para produção:
+
+```bash
+VIEWER_URL=https://SEU-PROJETO.vercel.app pnpm demo
+```
+
+## 4. Depois do deploy
+
+- Troque o `https://bella-viewer.vercel.app` dos exemplos de documentação pelo domínio real, se for outro.
+- Em _Settings → Pages_ do GitHub, escolha **GitHub Actions** como fonte, para publicar a referência da
+  API (TypeDoc) gerada pelo workflow `docs.yml`.

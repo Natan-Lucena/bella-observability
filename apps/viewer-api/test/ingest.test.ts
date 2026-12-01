@@ -63,6 +63,15 @@ describe("POST /v1/ingest", () => {
     ]);
   });
 
+  it("limita as requisições por minuto do projeto (429 com Retry-After)", async () => {
+    app = createApp({ db, jwtSecret: JWT_SECRET, ingestRateLimit: 1 });
+    expect((await ingest(fullBatch())).status).toBe(202);
+    const limited = await ingest(fullBatch());
+    expect(limited.status).toBe(429);
+    expect(limited.body.error.code).toBe("rate_limited");
+    expect(Number(limited.headers["retry-after"])).toBeGreaterThan(0);
+  });
+
   it("não duplica um span reenviado", async () => {
     await ingest(fullBatch());
     const res = await ingest({ ...fullBatch(), logs: undefined, metrics: undefined });

@@ -7,13 +7,30 @@ import { hashApiKey, parseBearerApiKey } from "../auth/api-key.js";
 import type { Db } from "../db/client.js";
 import { apiKeys, logs, metrics, spans } from "../db/schema.js";
 import { ApiError } from "./errors.js";
+import { consumeIngestQuota } from "./rate-limit.js";
+
+/** Opções da ingestão. */
+export interface IngestOptions {
+  /** Requisições por minuto, por projeto. */
+  rateLimit: number;
+  now: () => Date;
+}
 
 /** `POST /v1/ingest`: recebe um `IngestBatch` da lib (V01, V11). */
-export function ingestRouter(db: Db): Router {
+export function ingestRouter(db: Db, options: IngestOptions): Router {
   const router = Router();
 
   router.post("/", async (req, res) => {
     const projectId = await authenticate(db, req.get(AUTH_HEADER));
+
+    const retryAfter = await consumeIngestQuota(db, projectId, options.rateLimit, options.now());
+    if (retryAfter !== null) {
+      res.set("retry-after", String(retryAfter));
+      throw new ApiError(
+        "rate_limited",
+        `limite de ${options.rateLimit} requisições por minuto atingido; tente em ${retryAfter} s`,
+      );
+    }
 
     const body: unknown = req.body;
     const version = (body as { protocolVersion?: unknown } | null)?.protocolVersion;

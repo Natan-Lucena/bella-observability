@@ -3,6 +3,7 @@ import {
   bigserial,
   doublePrecision,
   index,
+  integer,
   jsonb,
   pgTable,
   primaryKey,
@@ -140,4 +141,20 @@ export const metrics = pgTable(
     receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("metrics_project_name_time_idx").on(t.projectId, t.name, t.timestamp.desc())],
+);
+
+/**
+ * Contador de requisições de ingestão por projeto e por janela de 1 minuto (rate limiting).
+ * Fica no banco, e não em memória, porque na Vercel cada função serverless tem a sua.
+ */
+export const ingestWindows = pgTable(
+  "ingest_windows",
+  {
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    windowStart: timestamp("window_start", { withTimezone: true, mode: "date" }).notNull(),
+    requests: integer("requests").notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.projectId, t.windowStart] })],
 );
