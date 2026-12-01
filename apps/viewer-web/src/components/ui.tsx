@@ -1,4 +1,5 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 import type { Attributes, LogLevel } from "../api/types";
 import { serviceColor } from "../lib/services";
@@ -283,7 +284,9 @@ export function Dialog({
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  return (
+  // Portal no <body>: um ancestral com backdrop-filter (a sidebar de vidro) prenderia o
+  // position: fixed do scrim à área dele, em vez da janela.
+  return createPortal(
     <div
       className="scrim"
       style={{
@@ -320,7 +323,8 @@ export function Dialog({
       >
         {children}
       </section>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
