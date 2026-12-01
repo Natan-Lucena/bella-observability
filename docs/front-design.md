@@ -1,175 +1,73 @@
 # Guia de estilo do front — Bella Viewer
 
-> O visual segue o do **bella-review-web** (https://github.com/Natan-Lucena/bella-review-web), que tem o
-> mesmo mascote (a Bella dálmata). Tudo abaixo foi extraído do código dele (`src/index.css`,
-> `src/components/*`) e dos screenshots em `docs/screenshots/`. `[decisão]`
+> **Fonte:** design gerado no Claude Design, estilo Apple (macOS Sonoma / iOS 17), a partir do prompt em
+> [`design/prompt-claude-design.md`](design/prompt-claude-design.md). Canvas:
+> https://claude.ai/artifact/4pHvTaCUxMuF52wZGbEZTr `[decisão]`
+>
+> Este guia substitui o anterior, que copiava o visual do bella-review-web.
 
-**Legenda de origem**: `[bella-review-web]` copiado do projeto de referência · `[adaptação]` mapeamento
-novo para conceitos de observabilidade · `[proposta]` sugestão
+**Legenda de origem**: `[design]` veio do canvas · `[adaptação]` ajuste feito na implementação
 
 ## 1. Princípios
 
-| Princípio                      | Como aparece                                                                                                          | Origem               |
-| ------------------------------ | --------------------------------------------------------------------------------------------------------------------- | -------------------- |
-| **Tema único, escuro e suave** | Fundo grafite (não preto), texto quase branco, nada de cores saturadas                                                | `[bella-review-web]` |
-| **Só tokens semânticos**       | Nenhum componente usa as cores cruas do Tailwind (`red-500`, `blue-600`…); sempre `bg-surface`, `text-ink-muted` etc. | `[bella-review-web]` |
-| **Cards sem borda dura**       | Elevação por sombra suave + cantos bem arredondados                                                                   | `[bella-review-web]` |
-| **Números grandes e finos**    | KPIs com `font-light`, ~30px, `tracking-tight`                                                                        | `[bella-review-web]` |
-| **Acento único**               | Azul claro `#8ec5ff` para ação primária, aba ativa, links e foco                                                      | `[bella-review-web]` |
-| **HTML semântico**             | Navegação = `<Link>`; ação = `<button>`; card clicável = `<button>` real, nunca `<div onClick>`                       | `[bella-review-web]` |
+| Princípio                             | Como aparece                                                                                                          | Origem                             |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| **Estilo Apple, muito arredondado**   | 12px em botões e campos, 16px em grupos, 20px em cards, 28px em modais e painéis; botões em pílula                    | `[design]`                         |
+| **Vidro**                             | Barra lateral, painéis laterais, modais e tooltips com `backdrop-filter: blur(30px) saturate(180%)`                   | `[design]`                         |
+| **Escuro por padrão, claro opcional** | Mesmo layout; tokens trocam com a classe `.light` no `<html>`. Segue o sistema, com botão de sol/lua na barra lateral | `[design]` + `[adaptação]` (botão) |
+| **Só tokens**                         | Cores sempre por variável (`var(--accent)`), nunca as cores cruas do Tailwind                                         | `[design]`                         |
+| **Bella em pixel art**                | Logo e favicon (`assets/bella-pixel.png`), num azulejo azul-claro `#D6E9FA`, com `image-rendering: pixelated`         | `[design]`                         |
 
-## 2. Stack
+## 2. Implementação
 
-| Item        | Escolha                                                                                                                                                 | Origem                            |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
-| Base        | Vite + React 19 + TypeScript                                                                                                                            | `[bella-review-web]`              |
-| Estilo      | **Tailwind v4** (`@tailwindcss/vite`), tokens no bloco `@theme` do `index.css`, **sem** `tailwind.config`                                               | `[bella-review-web]`              |
-| Componentes | **Próprios**, no estilo shadcn/ui (como o bella-review-web faz): sem instalar o shadcn inteiro, só copiando a ideia quando útil (ex.: `ChartContainer`) | `[bella-review-web]` (ajusta Q26) |
-| Gráficos    | Recharts, com o wrapper `ChartContainer` + `ChartTooltipContent` aplicando os tokens                                                                    | `[bella-review-web]`              |
-| Dados       | TanStack Query (com `refetchInterval` para o polling)                                                                                                   | `[bella-review-web]`              |
-| Rotas       | React Router 7                                                                                                                                          | `[bella-review-web]`              |
-| Classes     | Helper `cn()` de 3 linhas (sem `clsx`/`tailwind-merge`)                                                                                                 | `[bella-review-web]`              |
-| Testes      | Vitest + Testing Library + jsdom                                                                                                                        | `[bella-review-web]`              |
-| Fontes      | **Geist** (300, 400, 500, 600) e **Geist Mono** (400, 500) via Google Fonts                                                                             | `[bella-review-web]`              |
+| Item     | Escolha                                                                                                                                                                                                     | Origem          |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
+| Base     | Vite 8 + React 19 + TypeScript                                                                                                                                                                              | `[adaptação]`   |
+| Estilo   | Tailwind v4 só como base; o visual vem de `src/index.css`, com os tokens e as classes **portados literalmente** do CSS do design (`.card`, `.glass`, `.btn`, `.seg`, `.pill`, `.lrow`, `.trow`, `.wrow`...) | `[design]`      |
+| Gráficos | **SVG próprio** (`components/Chart.tsx`), igual ao design: barras arredondadas empilhadas, linha suave com área em gradiente, tooltip de vidro. O Recharts saiu                                             | `[adaptação]`   |
+| Dados    | TanStack Query, com polling de 5 s nas telas de dados (indicador "ao vivo")                                                                                                                                 | `[decisão]` V07 |
+| Fontes   | Pilha da Apple (`-apple-system`, SF Pro) com Inter e JetBrains Mono do Google Fonts como alternativa                                                                                                        | `[design]`      |
 
-## 3. Tokens (`src/index.css`)
+## 3. Tokens principais (`src/index.css`)
 
-```css
-@import "tailwindcss";
+| Token                                         | Escuro                                            | Claro                                         | Uso                      |
+| --------------------------------------------- | ------------------------------------------------- | --------------------------------------------- | ------------------------ |
+| `--bg`                                        | `#0B0B0E`                                         | `#F2F2F7`                                     | Fundo                    |
+| `--card`                                      | `#1C1C21`                                         | `#FFFFFF`                                     | Cards e grupos           |
+| `--glass-strong`                              | `rgba(40,40,47,.82)`                              | `rgba(255,255,255,.86)`                       | Modais, painéis laterais |
+| `--text` / `--text2` / `--text3`              | `#F5F5F7` / 68% / 55%                             | `#1D1D1F` / 80% / 72%                         | Texto em 3 níveis        |
+| `--accent`                                    | `#0A84FF`                                         | `#007AFF`                                     | Azul do sistema Apple    |
+| `--green` · `--orange` · `--red` · `--purple` | `#30D158` · `#FF9F0A` · `#FF453A` · `#BF5AF2`     | `#34C759` · `#FF9500` · `#FF3B30` · `#AF52DE` | Semânticas               |
+| `--svc-1` … `--svc-6`                         | índigo, ciano, amarelo, rosa, verde-água, laranja | versões escuras                               | Cor de cada serviço      |
 
-@theme {
-  /* Base — [bella-review-web] */
-  --color-background: #1c1e22;
-  --color-surface: #282b33;
-  --color-surface-border: #33363f;
-  --color-ink: #e8e9ec;
-  --color-ink-muted: #9a9da5;
-  --color-accent: #8ec5ff;
-  --color-accent-ink: #14181f;
+## 4. Significado das cores
 
-  /* Paleta de "gravidade" — [bella-review-web] (lá: severity) */
-  --color-severity-critical: #e2867a;
-  --color-severity-high: #e0a370;
-  --color-severity-medium: #d8c179;
-  --color-severity-low: #9aa3ad;
+| Conceito                                          | Classe               | Cor                                                                                               |
+| ------------------------------------------------- | -------------------- | ------------------------------------------------------------------------------------------------- |
+| Log `debug` · `info` · `warn` · `error` · `fatal` | `.lv-*`              | cinza · azul · laranja · vermelho · roxo                                                          |
+| Status `ok` · `error` · `unset`                   | `.st-*`              | verde · vermelho · cinza                                                                          |
+| Serviço                                           | `serviceColor(nome)` | Hash do nome na paleta `--svc-*`: o mesmo serviço tem a mesma cor em todas as telas `[adaptação]` |
+| Tipo de métrica `counter` · `gauge` · `histogram` | pílula               | azul · verde · roxo                                                                               |
+| Séries por status (`ok` · `recusado` · `falhou`)  | gráfico de barras    | verde · laranja · vermelho                                                                        |
 
-  /* Paleta de "estado" — [bella-review-web] (lá: status de execução) */
-  --color-status-queued: #8b8f99;
-  --color-status-processing: #7f9fc0;
-  --color-status-completed: #8bb89a;
-  --color-status-failed: #e2867a;
+## 5. Telas implementadas
 
-  /* Código / JSON de atributos — [bella-review-web] */
-  --color-code-key: #b8b3e6;
-  --color-code-punctuation: #6f737d;
-  --color-code-string: #d6b48c;
-  --color-code-text: #cfd2d8;
+| Rota                            | Tela (prancheta do design)                                                                   |
+| ------------------------------- | -------------------------------------------------------------------------------------------- |
+| `/login`, `/signup`             | 1 · Entrar / Criar conta (com carregando, erro de credenciais e erro de campo)               |
+| `/projects`                     | 2 · Meus projetos (cards com sparkline de 24 h; estado vazio com a Bella)                    |
+| modal                           | 3 · Novo projeto → API key exibida uma vez + exemplo de configuração                         |
+| `/projects/:id`                 | 4 · Painel (4 números com variação vs. período anterior, erros recentes, traces mais lentos) |
+| `/projects/:id/logs`            | 5 · Logs (busca, níveis, serviço, período, painel lateral com atributos e stack)             |
+| `/projects/:id/traces`          | 6 · Traces (destaque para traces com mais de um serviço)                                     |
+| `/projects/:id/traces/:traceId` | 7 · Detalhe do trace (cascata de spans, painel do span, logs do trace)                       |
+| `/projects/:id/metrics`         | 8 · Métricas (barras, linha com área, p50/p95)                                               |
+| `/projects/:id/settings`        | 9 · Configurações (nome, keys, como configurar a lib, excluir projeto)                       |
+| celular (< 768px)               | Barra lateral vira tab bar inferior                                                          |
 
-  --radius-DEFAULT: 14px;
-  --radius-sm: 10px;
-  --radius-lg: 18px;
+## 6. Diferenças em relação ao design `[adaptação]`
 
-  --font-sans: "Geist", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "Geist Mono", ui-monospace, "SFMono-Regular", monospace;
-}
-
-body {
-  background-color: var(--color-background);
-  color: var(--color-ink);
-  -webkit-font-smoothing: antialiased;
-}
-```
-
-### 3.1 Mapeamento para observabilidade `[adaptação]`
-
-As paletas do bella-review-web são reaproveitadas, sem criar cores novas:
-
-| Conceito do Viewer       | Token                                                                                    | Tom do `Badge`        |
-| ------------------------ | ---------------------------------------------------------------------------------------- | --------------------- |
-| Log `fatal`              | `severity-critical`                                                                      | `danger`              |
-| Log `error`              | `severity-critical`                                                                      | `danger`              |
-| Log `warn`               | `severity-high`                                                                          | `warning`             |
-| Log `info`               | `status-processing`                                                                      | `info`                |
-| Log `debug`              | `severity-low`                                                                           | `neutral`             |
-| Span `ok`                | `status-completed`                                                                       | `success`             |
-| Span `error`             | `status-failed`                                                                          | `danger`              |
-| Span `unset`             | `status-queued`                                                                          | `neutral`             |
-| API key ativa / revogada | `status-completed` / `status-queued`                                                     | `success` / `neutral` |
-| Barras do waterfall      | `accent` (span normal), `status-failed` (span com erro)                                  | —                     |
-| Séries dos gráficos      | `accent`, `code-key`, `code-string`, `status-completed`, `severity-medium` (nessa ordem) | —                     |
-| Atributos JSON           | `code-key` (chave), `code-string` (valor), `code-punctuation`                            | —                     |
-
-## 4. Tipografia
-
-| Uso                            | Classes                                                          | Origem               |
-| ------------------------------ | ---------------------------------------------------------------- | -------------------- |
-| Título de página               | `text-[22px] font-normal tracking-tight text-ink`                | `[bella-review-web]` |
-| Rótulo de KPI / label de campo | `text-[13.5px] text-ink-muted`                                   | `[bella-review-web]` |
-| Valor de KPI                   | `text-[30px] font-light tracking-tight text-ink`                 | `[bella-review-web]` |
-| Corpo                          | `text-sm` / `text-[15px] leading-relaxed`                        | `[bella-review-web]` |
-| Cabeçalho de tabela            | `text-xs font-medium uppercase tracking-[0.03em] text-ink-muted` | `[bella-review-web]` |
-| IDs, timestamps, atributos     | `font-mono text-xs`                                              | `[adaptação]`        |
-
-## 5. Componentes
-
-Todos com a receita do bella-review-web; os marcados `[adaptação]` são novos, mas seguem as mesmas regras.
-
-| Componente                                              | Receita                                                                                                                                                                                                                                                                                                             | Origem               |
-| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
-| `Button`                                                | Variantes `primary` (`bg-accent text-accent-ink hover:brightness-110`) e `secondary` (`border border-surface-border hover:bg-surface`); `rounded`; tamanhos `sm`/`md`/`lg`; **desabilitado = cinza chapado** `bg-[#2f323b] text-[#6f737d]`, nunca opacidade; spinner no `loading`; vira `<Link>` quando recebe `to` | `[bella-review-web]` |
-| `Card`                                                  | `rounded-lg bg-surface shadow-lg shadow-black/20`, padding `sm/md/lg`; `as="button"` para clicável                                                                                                                                                                                                                  | `[bella-review-web]` |
-| `KpiCard`                                               | `Card` + rótulo + valor grande + `hint` opcional + tooltip                                                                                                                                                                                                                                                          | `[bella-review-web]` |
-| `Badge`                                                 | Pílula `rounded-full px-2.5 py-0.5 text-xs font-medium`, fundo do token a 20% + texto no token; tons `neutral/success/warning/danger/info`                                                                                                                                                                          | `[bella-review-web]` |
-| `Tabs` (área do projeto)                                | `border-b border-surface-border`; aba `border-b-2 px-1 py-2 text-sm font-medium`, ativa `border-accent text-ink`, inativa `text-ink-muted`; usa `NavLink`                                                                                                                                                           | `[bella-review-web]` |
-| `PeriodSelector`                                        | Trilho `rounded-xl bg-background p-1`; opção `rounded-lg px-4 py-2 text-[13.5px]`, ativa `bg-surface text-ink`; `aria-pressed`                                                                                                                                                                                      | `[bella-review-web]` |
-| `FormField` / `PasswordField`                           | Input `rounded-[12px] border border-surface-border bg-background px-[15px] py-[13px] text-[15px]`; erro com borda `#8a5c5c` e texto `severity-critical`; olho para mostrar a senha                                                                                                                                  | `[bella-review-web]` |
-| `DataTable`                                             | Linhas como cards separados (`border-separate border-spacing-y-2.5`, linha `bg-surface`), clicável com `hover:brightness-110`                                                                                                                                                                                       | `[bella-review-web]` |
-| `EmptyState`                                            | `rounded-[20px] bg-surface px-10 py-16 text-center shadow-lg shadow-black/25` + título 22px + texto + CTA                                                                                                                                                                                                           | `[bella-review-web]` |
-| `Skeleton`                                              | `animate-pulse rounded bg-surface`                                                                                                                                                                                                                                                                                  | `[bella-review-web]` |
-| `Breadcrumb`, `PageHeader`, `Tooltip`, `LoadMoreButton` | Iguais aos do bella-review-web                                                                                                                                                                                                                                                                                      | `[bella-review-web]` |
-| `SecretRevealModal`                                     | Overlay `bg-black/60`, card `max-w-md rounded-lg bg-surface p-6`: usado para a **API key gerada** (exibida uma vez, botão copiar, aviso)                                                                                                                                                                            | `[bella-review-web]` |
-| `CodeBlock`                                             | Janela com três "bolinhas" `bg-surface-border`, cabeçalho em mono: usado para o **snippet de configuração da lib**                                                                                                                                                                                                  | `[bella-review-web]` |
-| `ChartContainer`                                        | Wrapper do Recharts que pinta eixos e grid com `ink-muted`/`surface-border` e remove o outline do SVG                                                                                                                                                                                                               | `[bella-review-web]` |
-| `LogLevelBadge`, `SpanStatusBadge`                      | `Badge` com o mapeamento da seção 3.1                                                                                                                                                                                                                                                                               | `[adaptação]`        |
-| `TraceWaterfall`                                        | Linhas com nome do span (indentado pela profundidade) + barra posicionada pelo início/duração; barra `rounded-full` em `accent`, ou `status-failed` se der erro; régua de tempo em `font-mono text-xs text-ink-muted`                                                                                               | `[adaptação]`        |
-| `AttributesView`                                        | Pares chave/valor com as cores `code-*`                                                                                                                                                                                                                                                                             | `[adaptação]`        |
-| `LiveIndicator`                                         | Ponto `status-completed` pulsando + "Atualizando a cada 5 s" em `text-xs text-ink-muted`                                                                                                                                                                                                                            | `[adaptação]`        |
-
-## 6. Layout
-
-| Elemento                         | Receita                                                                                                                                                  | Origem               |
-| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
-| Header autenticado               | `sticky top-0 border-b border-surface-border bg-background/80 backdrop-blur`; logo da Bella + links ("Meus projetos")                                    | `[bella-review-web]` |
-| Conteúdo                         | `mx-auto max-w-5xl px-6 py-8`                                                                                                                            | `[bella-review-web]` |
-| Telas públicas (login, cadastro) | Logo + nome centralizados; `Card` largo ~448px com título "Entrar" e subtítulo "Bem-vinda de volta."; link "Não tem conta? Criar conta" em `text-accent` | `[bella-review-web]` |
-| Área do projeto                  | Breadcrumb "Projetos / nome" + badge de estado à direita → abas → título da aba → conteúdo                                                               | `[bella-review-web]` |
-| Grade de KPIs                    | 4 colunas em telas largas, `gap-4`                                                                                                                       | `[bella-review-web]` |
-| Tela de logs (mais densa)        | Pode usar `max-w-6xl` para caber a tabela                                                                                                                | `[proposta]`         |
-
-## 7. Mapa de telas `[adaptação]`
-
-```
-/login                      Entrar
-/signup                     Criar conta
-/projects                   Meus projetos (lista + estado vazio + "Novo projeto")
-/projects/:id               Área do projeto
-  ├── /                     Painel     (KPIs: logs, erros, traces, p95 + PeriodSelector 1h/24h/7d/30d)
-  ├── /logs                 Logs       (filtro de nível, busca, LoadMore; clicar → trace)
-  ├── /traces               Traces     (lista: nome raiz, serviço, duração, spans, status)
-  ├── /traces/:traceId      Detalhe    (TraceWaterfall + logs correlacionados + AttributesView)
-  ├── /metrics              Métricas   (um ChartContainer por métrica)
-  └── /settings             Configurações (nome, API keys, snippet de configuração em CodeBlock)
-```
-
-## 8. Logo
-
-A Bella desenhada do bella-review-web é reaproveitada no Viewer `[decisão]`. Os arquivos já estão no repo:
-
-| Arquivo                    | Uso                                                                                                |
-| -------------------------- | -------------------------------------------------------------------------------------------------- |
-| `assets/bella-logo.png`    | Logo do header e das telas de login/cadastro (copiar para `apps/viewer-web/public/logo.png` no M6) |
-| `assets/bella-favicon.png` | Favicon (copiar para `apps/viewer-web/public/favicon.png` no M6)                                   |
-
-Como no projeto de referência, o logo é **decorativo**: `alt=""` e `aria-hidden="true"`.
-
-> O front só é construído no **M6**, depois que a lib e a API estiverem completas (ver [`roadmap.md`](roadmap.md)).
+- **Filtros de serviço e período** são `<select>` nativos com o visual de `.popbtn` (o design mostra pop-overs). Mais acessível e menos código.
+- **Cores dos serviços** vêm de um hash do nome, em vez de índigo fixo para o worker e ciano para a API.
+- **Uma métrica com um único ponto no período** aparece como um ponto isolado (não há como traçar uma linha).
+- **A linha inteira do log é clicável**: no design, só o conteúdo do botão era, e os espaços entre colunas não respondiam ao clique.

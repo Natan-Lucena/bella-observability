@@ -145,7 +145,15 @@ describe("consultas", () => {
       traces: 1,
       errorTraces: 1,
       p95DurationMs: 80,
+      services: ["loja-api"],
     });
+    expect(summary.body.logSeries.reduce((a: number, b: number) => a + b, 0)).toBe(2);
+
+    const byName = await get(`/metrics/pedidos?${window}&by=canal`);
+    expect(byName.body.series).toEqual([
+      { key: "(sem valor)", points: [expect.objectContaining({ value: 3 })] },
+    ]);
+    expect((await get("/traces?sort=slowest")).body.items[0].traceId).toBe(TRACE_ID);
   });
 });
 

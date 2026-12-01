@@ -32,13 +32,20 @@ const LogsQuery = Window.extend({
 const TracesQuery = Window.extend({
   service: z.string().optional(),
   status: z.enum(["ok", "error"]).optional(),
+  /** `recent` (padrão, paginável) ou `slowest` (mais lentos primeiro, sem paginação). */
+  sort: z.enum(["recent", "slowest"]).default("recent"),
   cursor: z.iso.datetime().pipe(z.coerce.date()).optional(),
   limit: Limit,
 });
 
 const SeriesQuery = Window.extend({
   buckets: z.coerce.number().int().min(1).max(500).default(60),
+  /** Atributo para separar a série (ex.: `status`): uma série por valor. */
+  by: z.string().min(1).max(100).optional(),
 });
+
+/** Intervalos da série de volume de logs no resumo (sparkline dos cards de projeto). */
+const SUMMARY_BUCKETS = 24;
 
 /** Cursor opaco da paginação de logs: posição `(timestamp, id)` do último item recebido. */
 const encodeCursor = (timestamp: Date, id: number) =>
@@ -104,18 +111,20 @@ export function queriesRouter(db: Db): Router {
 
     const start = sql<Date>`min(${spans.startTime})`.mapWith(spans.startTime);
     const hasError = sql<boolean>`bool_or(${spans.statusCode} = 'error')`;
+    const duration =
+      sql<number>`extract(epoch from (max(${spans.endTime}) - min(${spans.startTime}))) * 1000`.mapWith(
+        Number,
+      );
+    const slowest = query.sort === "slowest";
     const having: SQL[] = [];
-    if (query.cursor) having.push(lt(start, query.cursor));
+    if (query.cursor && !slowest) having.push(lt(start, query.cursor));
     if (query.status) having.push(query.status === "error" ? hasError : sql`not ${hasError}`);
 
     const rows = await db
       .select({
         traceId: spans.traceId,
         startTime: start,
-        durationMs:
-          sql<number>`extract(epoch from (max(${spans.endTime}) - min(${spans.startTime}))) * 1000`.mapWith(
-            Number,
-          ),
+        durationMs: duration,
         rootName: sql<string>`coalesce(
           (array_agg(${spans.name} order by ${spans.startTime}) filter (where ${spans.parentSpanId} is null))[1],
           (array_agg(${spans.name} order by ${spans.startTime}))[1])`,
@@ -127,7 +136,7 @@ export function queriesRouter(db: Db): Router {
       .where(and(...where))
       .groupBy(spans.traceId)
       .having(having.length > 0 ? and(...having) : undefined)
-      .orderBy(desc(start))
+      .orderBy(slowest ? desc(duration) : desc(start))
       .limit(query.limit + 1);
     const page = rows.slice(0, query.limit);
 
@@ -137,7 +146,7 @@ export function queriesRouter(db: Db): Router {
         startTime: iso(trace.startTime),
         status: trace.hasError ? "error" : "ok",
       })),
-      nextCursor: rows.length > query.limit ? iso(page.at(-1)!.startTime) : null,
+      nextCursor: !slowest && rows.length > query.limit ? iso(page.at(-1)!.startTime) : null,
     });
   });
 
@@ -215,16 +224,28 @@ export function queriesRouter(db: Db): Router {
 
     const type = points[0]!.type;
     const width = Math.max(1, (to.getTime() - from.getTime()) / query.buckets);
-    const series = Array.from({ length: query.buckets }, (_, i) => ({
-      start: new Date(from.getTime() + i * width),
-      values: [] as typeof points,
-    }));
-    for (const point of points) {
-      const index = Math.min(
-        query.buckets - 1,
-        Math.floor((point.timestamp.getTime() - from.getTime()) / width),
-      );
-      series[index]!.values.push(point);
+    const toSeries = (selected: typeof points) => {
+      const buckets = Array.from({ length: query.buckets }, (): typeof points => []);
+      for (const point of selected) {
+        const index = Math.min(
+          query.buckets - 1,
+          Math.floor((point.timestamp.getTime() - from.getTime()) / width),
+        );
+        buckets[index]!.push(point);
+      }
+      return buckets.map((values, i) => ({
+        timestamp: iso(new Date(from.getTime() + i * width)),
+        ...aggregate(type, values),
+      }));
+    };
+
+    // Com `by`, uma série por valor do atributo (ex.: jobs_processados por status).
+    const groups = new Map<string, typeof points>();
+    if (query.by) {
+      for (const point of points) {
+        const key = String(point.attributes?.[query.by] ?? "(sem valor)");
+        groups.set(key, [...(groups.get(key) ?? []), point]);
+      }
     }
 
     res.json({
@@ -233,10 +254,11 @@ export function queriesRouter(db: Db): Router {
       unit: points[0]!.unit,
       from: iso(from),
       to: iso(to),
-      points: series.map(({ start, values }) => ({
-        timestamp: iso(start),
-        ...aggregate(type, values),
-      })),
+      points: toSeries(points),
+      ...(query.by && {
+        by: query.by,
+        series: [...groups].map(([key, values]) => ({ key, points: toSeries(values) })),
+      }),
     });
   });
 
@@ -278,7 +300,48 @@ export function queriesRouter(db: Db): Router {
         ),
     ]);
 
-    res.json({ from: iso(from), to: iso(to), ...logStats[0], ...spanStats[0] });
+    // Volume de logs em intervalos iguais (sparkline) e serviços vistos no período (filtros).
+    const widthMs = Math.max(1, (to.getTime() - from.getTime()) / SUMMARY_BUCKETS);
+    const bucket =
+      sql<number>`floor(extract(epoch from (${logs.timestamp} - ${from}::timestamptz)) * 1000 / ${widthMs})`.mapWith(
+        Number,
+      );
+    const [volume, logServices, spanServices] = await Promise.all([
+      db
+        .select({ bucket, count: sql<number>`count(*)`.mapWith(Number) })
+        .from(logs)
+        .where(
+          and(eq(logs.projectId, projectId), gte(logs.timestamp, from), lte(logs.timestamp, to)),
+        )
+        // Agrupa pela 1ª coluna: repetir a expressão geraria parâmetros diferentes no SQL.
+        .groupBy(sql`1`),
+      db
+        .selectDistinct({ service: logs.service })
+        .from(logs)
+        .where(
+          and(eq(logs.projectId, projectId), gte(logs.timestamp, from), lte(logs.timestamp, to)),
+        ),
+      db
+        .selectDistinct({ service: spans.service })
+        .from(spans)
+        .where(
+          and(eq(spans.projectId, projectId), gte(spans.startTime, from), lte(spans.startTime, to)),
+        ),
+    ]);
+    const logSeries = new Array<number>(SUMMARY_BUCKETS).fill(0);
+    for (const row of volume) {
+      logSeries[Math.min(SUMMARY_BUCKETS - 1, Math.max(0, row.bucket))]! += row.count;
+    }
+    const services = [...new Set([...logServices, ...spanServices].map((r) => r.service))].sort();
+
+    res.json({
+      from: iso(from),
+      to: iso(to),
+      ...logStats[0],
+      ...spanStats[0],
+      logSeries,
+      services,
+    });
   });
 
   return router;

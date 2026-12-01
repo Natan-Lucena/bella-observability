@@ -15,7 +15,7 @@
 | M3 Lib completa           | ✅ Concluído                                                                 | #4  |
 | M4 Viewer API completa    | ✅ Concluído                                                                 | #5  |
 | M5 Integrações e exemplos | ✅ Concluído (lib e back completos)                                          | #6  |
-| M6 Viewer web (front)     | ⏳ Próximo                                                                   | —   |
+| M6 Viewer web (front)     | ✅ Concluído (design do Claude Design, estilo Apple)                         | #7  |
 | M7–M8                     | —                                                                            | —   |
 
 Os ajustes de usabilidade anotados no M2 (stack de erros em linhas separadas e hora local no
