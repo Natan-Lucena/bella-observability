@@ -26,7 +26,8 @@ Conferir: `npm view @bella-observability/core` mostra a versão publicada.
 
 ## 2. Neon: banco de produção
 
-1. Em https://neon.tech, crie um projeto (região mais próxima: _AWS São Paulo_, se disponível).
+1. Em https://neon.tech, crie um projeto **na mesma região das funções da Vercel** (veja "Região" na
+   seção 3): banco e função em regiões diferentes custam uma viagem de ida e volta por consulta.
 2. Copie a **connection string pooled** (o host tem `-pooler`), com `?sslmode=require` no final.
 3. Rode as migrations a partir da sua máquina:
 
@@ -66,6 +67,10 @@ Passos:
 
 4. _Deploy_.
 
+**Região:** sem `regions` no `vercel.json`, as funções rodam em `iad1` (Washington). Em produção, o banco
+ficou em São Paulo (`sa-east-1`), e a observabilidade da própria API mostrou ~115 ms por consulta. Para juntar
+os dois, adicione `"regions": ["gru1"]` ao `vercel.json` (ou crie o banco em `us-east-1`).
+
 Conferir:
 
 ```bash
@@ -80,6 +85,17 @@ VIEWER_URL=https://SEU-PROJETO.vercel.app pnpm demo
 
 ## 4. Depois do deploy
 
-- Troque o `https://bella-viewer.vercel.app` dos exemplos de documentação pelo domínio real, se for outro.
 - Em _Settings → Pages_ do GitHub, escolha **GitHub Actions** como fonte, para publicar a referência da
   API (TypeDoc) gerada pelo workflow `docs.yml`.
+- Para a Viewer API se observar, crie um projeto no próprio Viewer e cadastre `BELLA_API_KEY` e
+  `BELLA_ENDPOINT` na Vercel (ver o [README da API](../apps/viewer-api/README.md#a-api-observada-pela-própria-bella)).
+
+## Estado atual (01/12/2026)
+
+| Item                 | Onde                                                                  |
+| -------------------- | --------------------------------------------------------------------- |
+| Viewer (front + API) | https://bella-observability.vercel.app                                |
+| Lib no npm           | https://www.npmjs.com/package/@bella-observability/core (`0.1.1`)     |
+| Contrato no npm      | https://www.npmjs.com/package/@bella-observability/protocol (`0.1.0`) |
+| Referência da API    | https://natan-lucena.github.io/bella-observability/                   |
+| Banco                | Neon, `sa-east-1`                                                     |

@@ -7,17 +7,17 @@
 
 ## Status
 
-| Marco                     | Situação                                                                      | PR  |
-| ------------------------- | ----------------------------------------------------------------------------- | --- |
-| M0 Fundação               | ✅ Concluído                                                                  | #1  |
-| M1 Protocolo              | ✅ Concluído                                                                  | #2  |
-| M2 Fatia vertical         | ✅ Concluído (o item 4.5 do M4 também: a ingestão já grava spans e métricas)  | #3  |
-| M3 Lib completa           | ✅ Concluído                                                                  | #4  |
-| M4 Viewer API completa    | ✅ Concluído                                                                  | #5  |
-| M5 Integrações e exemplos | ✅ Concluído (lib e back completos)                                           | #6  |
-| M6 Viewer web (front)     | ✅ Concluído (design do Claude Design, estilo Apple)                          | #7  |
-| M7 Publicação e deploy    | 🟡 Código pronto (#8); falta npm, Neon e Vercel (contas) — ver docs/deploy.md | #8  |
-| M8 Documentação e entrega | 🟡 Documentação técnica pronta (#9); relatório e apresentação com a dupla     | #9  |
+| Marco                     | Situação                                                                                  | PR          |
+| ------------------------- | ----------------------------------------------------------------------------------------- | ----------- |
+| M0 Fundação               | ✅ Concluído                                                                              | #1          |
+| M1 Protocolo              | ✅ Concluído                                                                              | #2          |
+| M2 Fatia vertical         | ✅ Concluído (o item 4.5 do M4 também: a ingestão já grava spans e métricas)              | #3          |
+| M3 Lib completa           | ✅ Concluído                                                                              | #4          |
+| M4 Viewer API completa    | ✅ Concluído                                                                              | #5          |
+| M5 Integrações e exemplos | ✅ Concluído (lib e back completos)                                                       | #6          |
+| M6 Viewer web (front)     | ✅ Concluído (design do Claude Design, estilo Apple)                                      | #7          |
+| M7 Publicação e deploy    | ✅ Concluído: `core` e `protocol` no npm, Viewer na Vercel + Neon, API observada pela lib | #8, #10–#13 |
+| M8 Documentação e entrega | 🟡 Documentação técnica pronta; relatório e apresentação com a dupla                      | #9, #14     |
 
 Os ajustes de usabilidade anotados no M2 (stack de erros em linhas separadas e hora local no
 `consoleExporter`) foram feitos no M3.
@@ -212,17 +212,23 @@ logs, traces e métricas aparecendo sozinhos na tela.
 
 ## M7 — Publicação e deploy
 
-| #   | Tarefa                                                                                                               | Origem         |
-| --- | -------------------------------------------------------------------------------------------------------------------- | -------------- |
-| 7.1 | Criar a org `bella-observability` no npm + `NPM_TOKEN` nos secrets do GitHub (**ação manual da dupla**)              | Q33            |
-| 7.2 | Workflow `release.yml`: Changesets abre o PR de versão e publica no merge                                            | Q29            |
-| 7.3 | Publicar `0.1.0` de `protocol` e `core`; trocar os exemplos para a versão do npm                                     | Q28            |
-| 7.4 | Neon: criar o banco, rodar as migrations                                                                             | `[decisão]`    |
-| 7.5 | Vercel: projeto `viewer-api` (root `apps/viewer-api`, env `DATABASE_URL`, `JWT_SECRET`, `CRON_SECRET`) + Cron diário | V15            |
-| 7.6 | Vercel: projeto `viewer-web` (root `apps/viewer-web`) + rewrite `/api` e `/v1` para a API                            | `[inferência]` |
-| 7.7 | Smoke test em produção: exemplo local enviando para o Viewer publicado                                               | —              |
+| #   | Tarefa                                                                                                       | Origem      |
+| --- | ------------------------------------------------------------------------------------------------------------ | ----------- |
+| 7.1 | Criar a org `bella-observability` no npm + `NPM_TOKEN` nos secrets do GitHub (**ação manual da dupla**)      | Q33         |
+| 7.2 | Workflow `release.yml`: Changesets abre o PR de versão e publica no merge                                    | Q29         |
+| 7.3 | Publicar `0.1.0` de `protocol` e `core`; trocar os exemplos para a versão do npm                             | Q28         |
+| 7.4 | Neon: criar o banco, rodar as migrations                                                                     | `[decisão]` |
+| 7.5 | Vercel: **um projeto só**, com o front estático e a API como função serverless (`vercel.json`) + Cron diário | V15         |
+| 7.6 | ~~Projeto separado para o front~~: substituído pelo projeto único do 7.5 (mesmo domínio, sem CORS)           | `[decisão]` |
+| 7.7 | Smoke test em produção: exemplo local enviando para o Viewer publicado                                       | —           |
 
 > A publicação da lib no npm (7.1–7.3) **pode ser antecipada** para logo depois do M5, já que não depende do front.
+
+**Como ficou (01/12/2026):** `@bella-observability/core` e `/protocol` publicadas em 0.1.0 pelo workflow de
+release; a `core` 0.1.1 corrigiu a rota do middleware Express dentro de Routers. Viewer em
+https://bella-observability.vercel.app, banco no Neon. Smoke test (7.7) feito com uma API fake que instala a lib
+do npm: 500 cenários, ~850 requisições e 500 traces no painel. Depois do deploy, a própria Viewer API passou a
+ser observada pela lib (#12).
 
 **Pronto quando:** `pnpm add @bella-observability/core` num projeto vazio funciona, e o painel na Vercel recebe dados.
 

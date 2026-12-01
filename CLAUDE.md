@@ -20,7 +20,7 @@ Guia para quem (humano ou agente) trabalhar neste repositório.
 | `docs/features.md`               | Mapa de features (IDs `F`, `V`, `E`), prioridades, decisões tomadas e perguntas em aberto (`Q`)                                                                                 |
 | `docs/roadmap.md`                | **Ordem de implementação** (marcos M0–M8, tarefas e critério de "pronto"). Seguir esta sequência. **O front (M6) só começa depois que a lib e o back estiverem completos (M5)** |
 | `docs/front-design.md`           | Guia de estilo do Viewer, copiado do bella-review-web (tokens, componentes, telas)                                                                                              |
-| `README.md`                      | Diagramas da arquitetura planejada + instruções de uso                                                                                                                          |
+| `README.md`                      | Diagramas da arquitetura implementada + instruções de uso                                                                                                                       |
 | `packages/protocol/src/index.ts` | Contrato de dados lib ↔ Viewer (payload de `POST /v1/ingest`)                                                                                                                   |
 
 Toda decisão nova vai para a seção **7. Decisões** de `docs/features.md`, com a data. Se ela mudar a
@@ -45,17 +45,20 @@ arquitetura, atualize também o diagrama correspondente no README.
 | Gerenciador | **pnpm 11** (workspaces). Ele bloqueia scripts de instalação: só o `esbuild` está liberado em `allowBuilds` no `pnpm-workspace.yaml`. Nova dependência com postinstall → adicionar lá. |
 | TypeScript  | Fixado em **^6**. **Não atualizar para o 7**: ele não tem API de compilador, o que quebra o `.d.ts` do tsup e o TypeDoc.                                                               |
 | Build       | **tsup**, gera ESM + CJS + `.d.ts` em `dist/`.                                                                                                                                         |
-| Testes      | **Vitest**, testes em `packages/*/test/**/*.test.ts`.                                                                                                                                  |
+| Testes      | **Vitest**, em `packages/*/test` e `apps/viewer-api/test` (PGlite); front com Testing Library.                                                                                         |
 | tsconfig    | `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `verbatimModuleSyntax` (use `import type`).                                                                        |
 | Decorators  | Padrão TS 5+ (**sem** `experimentalDecorators`).                                                                                                                                       |
 | Node        | >= 20 (`.nvmrc` = 22).                                                                                                                                                                 |
 
-### Viewer (planejado)
+### Viewer
 
-- Back **Express** rodando como função serverless na **Vercel**; front **React + Vite** na Vercel.
+- Um projeto só na **Vercel**: front **React + Vite** estático e back **Express** como função serverless
+  (`api/index.js` importa a API empacotada pelo tsup). Produção: https://bella-observability.vercel.app.
+- A própria API é observada pela lib quando `BELLA_API_KEY` e `BELLA_ENDPOINT` existem
+  (`apps/viewer-api/src/observability.ts`).
 - Banco **Postgres no Neon**, acessado com **Drizzle** (migrations via `drizzle-kit`).
 - Serverless implica: sem SSE/WebSocket (usar polling), corpo de requisição ≤ ~4,5 MB (lote máximo de
-  4 MB em `MAX_BATCH_BYTES`), e conexões via driver serverless do Neon.
+  4 MB em `MAX_BATCH_BYTES`), e conexão pela URL _pooled_ do Neon (`node-postgres`, pool pequeno por instância).
 - Duas autenticações: **JWT stateless** em `localStorage`, válido por 7 dias (usuário no painel) e **API key** (lib no
   `/v1/ingest`). Guardar só o **hash**: scrypt (`node:crypto`) para senha, SHA-256 para API key.
 - Front (`apps/viewer-web`): **estilo Apple** do design gerado no Claude Design; tokens e classes em
@@ -79,9 +82,10 @@ arquitetura, atualize também o diagrama correspondente no README.
 packages/
   protocol/   @bella-observability/protocol   contrato de dados (só tipos e constantes)
   core/       @bella-observability/core       núcleo da lib
-apps/         (planejado) viewer-api, viewer-web
-examples/     (planejado) express-api, worker-cli
-docs/         features.md
+apps/         viewer-api (Express + Drizzle), viewer-web (React + Vite)
+examples/     express-api, worker-cli
+api/          função serverless da Vercel
+docs/         features, roadmap, protocolo, guia de extensão, padrões de reuso, deploy
 ```
 
 ## Comandos
@@ -132,4 +136,4 @@ Checklist do que o projeto deve ter documentado até a entrega. Marque conforme 
 - [x] **Setup local do Viewer**: Postgres local (ou branch do Neon), `.env.example`, migrations
 - [x] **Deploy**: Vercel, Neon, variáveis de ambiente, Cron → `docs/deploy.md`
 - [x] **Tabela de padrões de reuso** → `docs/padroes-reuso.md` (base da seção d do relatório)
-- [ ] **CHANGELOG** / versionamento dos pacotes (Changesets configurado; o CHANGELOG nasce no primeiro release)
+- [x] **CHANGELOG** / versionamento dos pacotes (Changesets; `packages/*/CHANGELOG.md` desde a 0.1.0)
