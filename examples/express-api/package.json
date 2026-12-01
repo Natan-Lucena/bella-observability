@@ -1,0 +1,19 @@
+{
+  "name": "@bella-observability/example-express-api",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Exemplo de reuso: API Express de uma loja fake instrumentada com a Bella",
+  "type": "module",
+  "scripts": {
+    "start": "tsx --conditions=@bella-observability/source src/index.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@bella-observability/core": "workspace:^",
+    "express": "^5.3.0"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "tsx": "^4.23.15"
+  }
+}

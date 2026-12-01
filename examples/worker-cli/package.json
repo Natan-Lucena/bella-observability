@@ -1,0 +1,17 @@
+{
+  "name": "@bella-observability/example-worker-cli",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Exemplo de reuso: worker de linha de comando instrumentado com a Bella",
+  "type": "module",
+  "scripts": {
+    "start": "tsx --conditions=@bella-observability/source src/index.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@bella-observability/core": "workspace:^"
+  },
+  "devDependencies": {
+    "tsx": "^4.23.15"
+  }
+}

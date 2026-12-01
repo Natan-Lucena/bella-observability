@@ -35,6 +35,18 @@ export { type IdGenerator, randomIdGenerator } from "./ids.js";
 export { SDK_VERSION } from "./version.js";
 export type { BellaPlugin } from "./plugin.js";
 
+// Integrações
+export {
+  Counted,
+  type CountedOptions,
+  Timed,
+  type TimedOptions,
+  Traced,
+  type TracedOptions,
+} from "./decorators.js";
+export { instrumentFetch, type InstrumentFetchOptions } from "./fetch.js";
+export { extractTraceContext, type HeadersInput, traceHeaders } from "./propagation.js";
+
 // Traces
 export { activeSpan, Span, type SpanContext, type SpanOptions, Tracer } from "./tracing.js";
 

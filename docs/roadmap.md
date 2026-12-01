@@ -7,14 +7,16 @@
 
 ## Status
 
-| Marco                  | Situação                                                                     | PR  |
-| ---------------------- | ---------------------------------------------------------------------------- | --- |
-| M0 Fundação            | ✅ Concluído                                                                 | #1  |
-| M1 Protocolo           | ✅ Concluído                                                                 | #2  |
-| M2 Fatia vertical      | ✅ Concluído (o item 4.5 do M4 também: a ingestão já grava spans e métricas) | #3  |
-| M3 Lib completa        | ✅ Concluído                                                                 | #4  |
-| M4 Viewer API completa | ✅ Concluído                                                                 | #5  |
-| M5–M8                  | —                                                                            | —   |
+| Marco                     | Situação                                                                     | PR  |
+| ------------------------- | ---------------------------------------------------------------------------- | --- |
+| M0 Fundação               | ✅ Concluído                                                                 | #1  |
+| M1 Protocolo              | ✅ Concluído                                                                 | #2  |
+| M2 Fatia vertical         | ✅ Concluído (o item 4.5 do M4 também: a ingestão já grava spans e métricas) | #3  |
+| M3 Lib completa           | ✅ Concluído                                                                 | #4  |
+| M4 Viewer API completa    | ✅ Concluído                                                                 | #5  |
+| M5 Integrações e exemplos | ✅ Concluído (lib e back completos)                                          | #6  |
+| M6 Viewer web (front)     | ⏳ Próximo                                                                   | —   |
+| M7–M8                     | —                                                                            | —   |
 
 Os ajustes de usabilidade anotados no M2 (stack de erros em linhas separadas e hora local no
 `consoleExporter`) foram feitos no M3.
