@@ -10,6 +10,10 @@ Biblioteca de observabilidade para TypeScript (logs, métricas e traces) com um 
 Trabalho 2 de Reuso de Software (QXD0068, UFC Quixadá).
 
 [![CI](https://github.com/Natan-Lucena/bella-observability/actions/workflows/ci.yml/badge.svg)](https://github.com/Natan-Lucena/bella-observability/actions/workflows/ci.yml)
+[![npm core](https://img.shields.io/npm/v/@bella-observability/core?label=%40bella-observability%2Fcore)](https://www.npmjs.com/package/@bella-observability/core)
+[![npm protocol](https://img.shields.io/npm/v/@bella-observability/protocol?label=%40bella-observability%2Fprotocol)](https://www.npmjs.com/package/@bella-observability/protocol)
+
+**[Bella Viewer no ar](https://bella-observability.vercel.app)** · **[Referência da API](https://natan-lucena.github.io/bella-observability/)** · **[Pacote no npm](https://www.npmjs.com/package/@bella-observability/core)**
 
 </div>
 
@@ -31,6 +35,8 @@ await bella.trace("criar-pedido", async () => {
 ```
 
 Com `BELLA_API_KEY` e `BELLA_ENDPOINT` no ambiente, tudo vai para o Bella Viewer; sem elas, para o terminal.
+Para usar o Viewer publicado: crie uma conta em https://bella-observability.vercel.app, crie um projeto e use
+`BELLA_ENDPOINT=https://bella-observability.vercel.app` com a key gerada.
 Guia completo da lib: [`packages/core/README.md`](packages/core/README.md).
 
 ## Documentação
@@ -381,6 +387,10 @@ flowchart LR
 Por ser serverless, o painel atualiza consultando o back a cada 5 s (polling), sem conexões abertas, e cada
 lote enviado pela lib fica abaixo de 4 MB. Mesmo domínio = sem CORS.
 
+**Em produção:** https://bella-observability.vercel.app (Vercel + Neon). A própria Viewer API é instrumentada
+com a lib e aparece no painel como o serviço `bella-viewer-api`
+([como funciona](apps/viewer-api/README.md#a-api-observada-pela-própria-bella)).
+
 ## 9. Desenvolvimento
 
 ### Estrutura
@@ -397,6 +407,7 @@ examples/
   worker-cli/    # worker: API funcional, fetch instrumentado, métricas de fila
 api/             # função serverless da Vercel (aponta para a viewer-api empacotada)
 scripts/demo.mjs # demo: dois serviços, um trace atravessando os dois
+.changeset/      # mudanças pendentes para a próxima versão publicada no npm
 docs/            # features, roadmap, protocolo, guia de extensão, deploy, design
 ```
 
