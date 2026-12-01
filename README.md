@@ -13,8 +13,39 @@ Trabalho 2 de Reuso de Software (QXD0068, UFC Quixadá).
 
 </div>
 
-> 🚧 **Em construção.** Os diagramas abaixo descrevem a arquitetura **planejada**. O mapa completo de
-> features e decisões está em [`docs/features.md`](docs/features.md).
+## Início rápido
+
+```bash
+pnpm add @bella-observability/core
+```
+
+```ts
+import { createBella, redact } from "@bella-observability/core";
+
+const bella = createBella({ service: "loja-api", processors: [redact()] });
+
+await bella.trace("criar-pedido", async () => {
+  bella.logger.info("pedido criado", { pedidoId: 42 }); // ligado ao trace
+  bella.metrics.counter("pedidos_criados").add();
+});
+```
+
+Com `BELLA_API_KEY` e `BELLA_ENDPOINT` no ambiente, tudo vai para o Bella Viewer; sem elas, para o terminal.
+Guia completo da lib: [`packages/core/README.md`](packages/core/README.md).
+
+## Documentação
+
+| Documento                                                                     | Conteúdo                                                                                     |
+| ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| [`packages/core/README.md`](packages/core/README.md)                          | Uso da lib: configuração, logs, traces, métricas, decorators, Express, processors, exporters |
+| [Referência da API](https://natan-lucena.github.io/bella-observability/)      | Gerada com TypeDoc a partir do código (`pnpm docs:api`)                                      |
+| [`docs/guia-extensao.md`](docs/guia-extensao.md)                              | Como escrever um Exporter, um Processor e um Plugin próprios                                 |
+| [`docs/protocolo.md`](docs/protocolo.md)                                      | Especificação do `POST /v1/ingest`: formato, validação, erros, retry, propagação             |
+| [`apps/viewer-api/README.md`](apps/viewer-api/README.md)                      | API do Viewer: rotas, variáveis de ambiente, setup local                                     |
+| [`apps/viewer-web/README.md`](apps/viewer-web/README.md)                      | Front do Viewer                                                                              |
+| [`examples/README.md`](examples/README.md)                                    | Os dois apps de exemplo e o `pnpm demo`                                                      |
+| [`docs/deploy.md`](docs/deploy.md)                                            | Publicação no npm e deploy na Vercel + Neon                                                  |
+| [`docs/features.md`](docs/features.md) · [`docs/roadmap.md`](docs/roadmap.md) | Mapa de features, decisões e ordem de implementação                                          |
 
 ---
 
@@ -248,12 +279,13 @@ flowchart LR
 
 ## 7. Modelo de dados do Viewer
 
-> Proposta inicial: vai ser refinada ao implementar o schema com Drizzle.
+Schema Drizzle em [`apps/viewer-api/src/db/schema.ts`](apps/viewer-api/src/db/schema.ts).
 
 ```mermaid
 erDiagram
     USERS ||--o{ PROJECTS : possui
     PROJECTS ||--o{ API_KEYS : autentica
+    PROJECTS ||--o{ INGEST_WINDOWS : limita
     PROJECTS ||--o{ LOGS : recebe
     PROJECTS ||--o{ SPANS : recebe
     PROJECTS ||--o{ METRICS : recebe
@@ -314,45 +346,58 @@ erDiagram
         jsonb histogram "count, sum, buckets"
         jsonb attributes
     }
+    INGEST_WINDOWS {
+        uuid project_id PK
+        timestamptz window_start PK "janela de 1 minuto"
+        int requests "rate limiting"
+    }
 ```
 
 Eventos (`LOGS`, `SPANS`, `METRICS`) com mais de **30 dias** são apagados por um job diário.
 
 ## 8. Deploy
 
+Um **único projeto na Vercel** serve o front e a API no mesmo domínio (passo a passo em
+[`docs/deploy.md`](docs/deploy.md)):
+
 ```mermaid
 flowchart LR
-    subgraph vercel["Vercel"]
+    subgraph vercel["Vercel (um projeto, um domínio)"]
         web["viewer-web<br/>(estático)"]
-        fn["viewer-api<br/>(função serverless)"]
+        fn["api/index.js<br/>viewer-api empacotada<br/>(função serverless)"]
         cron["Vercel Cron<br/>limpeza diária"]
     end
     neon[("Neon<br/>Postgres")]
     libs["Apps com a lib"]
     browser(["Navegador"])
 
-    browser --> web
-    web -- "/api<br/>Authorization: Bearer JWT" --> fn
-    libs -- "POST /v1/ingest" --> fn
-    cron --> fn
+    browser -- "/" --> web
+    browser -- "/api/*<br/>Bearer JWT" --> fn
+    libs -- "/v1/ingest<br/>Bearer API key" --> fn
+    cron -- "/api/cron/cleanup" --> fn
     fn --> neon
 ```
 
-Por ser serverless, o painel atualiza consultando o back a cada poucos segundos (polling), sem
-conexões abertas, e cada lote enviado pela lib fica abaixo de 4 MB.
+Por ser serverless, o painel atualiza consultando o back a cada 5 s (polling), sem conexões abertas, e cada
+lote enviado pela lib fica abaixo de 4 MB. Mesmo domínio = sem CORS.
 
 ## 9. Desenvolvimento
 
-### Estrutura atual
+### Estrutura
 
 ```
 packages/
-  protocol/    # contrato de dados lib ↔ Viewer (@bella-observability/protocol)
-  core/        # núcleo da biblioteca (@bella-observability/core)
+  protocol/      # contrato de dados lib ↔ Viewer (@bella-observability/protocol)
+  core/          # a biblioteca (@bella-observability/core), com o subpath core/express
 apps/
-  viewer-api/  # API do Bella Viewer (Express + Drizzle + Postgres), ver apps/viewer-api/README.md
-examples/      # apps que reutilizam a biblioteca
-docs/          # mapa de features e decisões
+  viewer-api/    # API do Bella Viewer (Express + Drizzle + Postgres)
+  viewer-web/    # front do Bella Viewer (React + Vite, estilo Apple)
+examples/
+  express-api/   # loja fake: middleware, decorators, redact
+  worker-cli/    # worker: API funcional, fetch instrumentado, métricas de fila
+api/             # função serverless da Vercel (aponta para a viewer-api empacotada)
+scripts/demo.mjs # demo: dois serviços, um trace atravessando os dois
+docs/            # features, roadmap, protocolo, guia de extensão, deploy, design
 ```
 
 ### Requisitos
@@ -371,4 +416,16 @@ pnpm format       # Prettier
 pnpm test         # roda os testes (Vitest)
 pnpm test:coverage  # testes + cobertura (mínimo de 80%)
 pnpm changeset    # registra uma mudança para a próxima versão publicada
+pnpm docs:api     # gera a referência da API (TypeDoc) em docs-api/
+pnpm demo         # com a Viewer API no ar: roda os dois exemplos e mostra o trace entre eles
 ```
+
+### Rodando o Viewer localmente
+
+```bash
+cd apps/viewer-api && cp .env.example .env && pnpm db:up && pnpm db:migrate && pnpm dev   # API :3333
+cd apps/viewer-web && pnpm dev                                                            # front :5173
+pnpm demo                                                                                 # dados de exemplo
+```
+
+Depois, entre em http://localhost:5173 com `demo@bella.local` / `bella-demo-123`.

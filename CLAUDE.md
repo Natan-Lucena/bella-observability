@@ -106,11 +106,11 @@ Checklist do que o projeto deve ter documentado até a entrega. Marque conforme 
 
 ### Exigido pelo enunciado
 
-- [ ] **README** documentando a execução (instalação, configuração, como rodar lib, Viewer e exemplos) `[enunciado Entrega]`
-- [ ] **Documentação de uso** da lib: quickstart, configuração (arquivo + env), exemplos de código `[enunciado 1.b.iii]`
-- [ ] **Exemplos de integração** em `examples/`, cada um com o próprio README `[enunciado 1.b.iii]`
-- [ ] **Testes automatizados** e como rodá-los `[enunciado 1.b.iii]`
-- [ ] **Distribuição**: como instalar os pacotes (`pnpm add @bella-observability/core`) `[enunciado 1.b.iii]`
+- [x] **README** documentando a execução (instalação, configuração, como rodar lib, Viewer e exemplos) `[enunciado Entrega]`
+- [x] **Documentação de uso** da lib: quickstart, configuração (arquivo + env), exemplos de código `[enunciado 1.b.iii]`
+- [x] **Exemplos de integração** em `examples/`, cada um com o próprio README `[enunciado 1.b.iii]`
+- [x] **Testes automatizados** e como rodá-los `[enunciado 1.b.iii]`
+- [x] **Distribuição**: como instalar os pacotes (`pnpm add @bella-observability/core`) `[enunciado 1.b.iii]`
 - [ ] **Relatório técnico em PDF (mínimo 6 páginas)** `[enunciado 2]`, com as seções:
   - [ ] a. Introdução (abordagem escolhida: biblioteca)
   - [ ] b. Descrição da solução
@@ -123,13 +123,13 @@ Checklist do que o projeto deve ter documentado até a entrega. Marque conforme 
 ### Documentação técnica
 
 - [x] Diagramas da arquitetura no README (visão geral, pacotes, pipeline, extensão, ingestão, usuário, dados, deploy)
-- [ ] **Referência da API** gerada com TypeDoc a partir dos comentários TSDoc
-- [ ] **TSDoc** em todo símbolo exportado (`protocol`, `core`, adapters)
-- [ ] **Guia de extensão**: como escrever um `Exporter`, um `Processor` e um `Plugin` próprios
-- [ ] **Especificação do protocolo**: formato do `IngestBatch`, códigos de erro, regras de retry e headers de propagação
-- [ ] **Referência de configuração**: todas as opções de `createBella()` e variáveis `BELLA_*`
-- [ ] **API do Viewer**: rotas de auth, projetos, keys, consultas e `/v1/ingest`
-- [ ] **Setup local do Viewer**: Postgres local (ou branch do Neon), `.env.example`, migrations
-- [ ] **Deploy**: Vercel (projetos e root directories), Neon, variáveis de ambiente, Cron
-- [ ] **Tabela de padrões de reuso** → onde cada um aparece no código (base da seção d do relatório)
-- [ ] **CHANGELOG** / versionamento dos pacotes
+- [x] **Referência da API** gerada com TypeDoc a partir dos comentários TSDoc
+- [x] **TSDoc** em todo símbolo exportado (`protocol`, `core`, adapters)
+- [x] **Guia de extensão**: como escrever um `Exporter`, um `Processor` e um `Plugin` próprios
+- [x] **Especificação do protocolo**: formato do `IngestBatch`, códigos de erro, regras de retry e headers de propagação
+- [x] **Referência de configuração**: todas as opções de `createBella()` e variáveis `BELLA_*`
+- [x] **API do Viewer**: rotas de auth, projetos, keys, consultas e `/v1/ingest`
+- [x] **Setup local do Viewer**: Postgres local (ou branch do Neon), `.env.example`, migrations
+- [x] **Deploy**: Vercel, Neon, variáveis de ambiente, Cron → `docs/deploy.md`
+- [x] **Tabela de padrões de reuso** → `docs/padroes-reuso.md` (base da seção d do relatório)
+- [ ] **CHANGELOG** / versionamento dos pacotes (Changesets configurado; o CHANGELOG nasce no primeiro release)
