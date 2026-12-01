@@ -6,7 +6,14 @@ export default defineConfig({
     passWithNoTests: true,
     coverage: {
       provider: "v8",
-      include: ["packages/*/src/**"],
+      reporter: ["text", "json-summary", "html"],
+      include: ["packages/*/src/**/*.ts"],
+      thresholds: {
+        lines: 80,
+        functions: 80,
+        branches: 80,
+        statements: 80,
+      },
     },
   },
 });

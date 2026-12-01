@@ -15,13 +15,13 @@ Guia para quem (humano ou agente) trabalhar neste repositório.
 
 ## Fontes de verdade
 
-| Arquivo | Conteúdo |
-|---|---|
-| `docs/features.md` | Mapa de features (IDs `F`, `V`, `E`), prioridades, decisões tomadas e perguntas em aberto (`Q`) |
-| `docs/roadmap.md` | **Ordem de implementação** (marcos M0–M8, tarefas e critério de "pronto"). Seguir esta sequência. **O front (M6) só começa depois que a lib e o back estiverem completos (M5)** |
-| `docs/front-design.md` | Guia de estilo do Viewer, copiado do bella-review-web (tokens, componentes, telas) |
-| `README.md` | Diagramas da arquitetura planejada + instruções de uso |
-| `packages/protocol/src/index.ts` | Contrato de dados lib ↔ Viewer (payload de `POST /v1/ingest`) |
+| Arquivo                          | Conteúdo                                                                                                                                                                        |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `docs/features.md`               | Mapa de features (IDs `F`, `V`, `E`), prioridades, decisões tomadas e perguntas em aberto (`Q`)                                                                                 |
+| `docs/roadmap.md`                | **Ordem de implementação** (marcos M0–M8, tarefas e critério de "pronto"). Seguir esta sequência. **O front (M6) só começa depois que a lib e o back estiverem completos (M5)** |
+| `docs/front-design.md`           | Guia de estilo do Viewer, copiado do bella-review-web (tokens, componentes, telas)                                                                                              |
+| `README.md`                      | Diagramas da arquitetura planejada + instruções de uso                                                                                                                          |
+| `packages/protocol/src/index.ts` | Contrato de dados lib ↔ Viewer (payload de `POST /v1/ingest`)                                                                                                                   |
 
 Toda decisão nova vai para a seção **7. Decisões** de `docs/features.md`, com a data. Se ela mudar a
 arquitetura, atualize também o diagrama correspondente no README.
@@ -40,15 +40,15 @@ arquitetura, atualize também o diagrama correspondente no README.
 
 ## Stack e armadilhas conhecidas
 
-| Item | Detalhe |
-|---|---|
+| Item        | Detalhe                                                                                                                                                                                |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Gerenciador | **pnpm 11** (workspaces). Ele bloqueia scripts de instalação: só o `esbuild` está liberado em `allowBuilds` no `pnpm-workspace.yaml`. Nova dependência com postinstall → adicionar lá. |
-| TypeScript | Fixado em **^6**. **Não atualizar para o 7**: ele não tem API de compilador, o que quebra o `.d.ts` do tsup e o TypeDoc. |
-| Build | **tsup**, gera ESM + CJS + `.d.ts` em `dist/`. |
-| Testes | **Vitest**, testes em `packages/*/test/**/*.test.ts`. |
-| tsconfig | `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `verbatimModuleSyntax` (use `import type`). |
-| Decorators | Padrão TS 5+ (**sem** `experimentalDecorators`). |
-| Node | >= 20 (`.nvmrc` = 22). |
+| TypeScript  | Fixado em **^6**. **Não atualizar para o 7**: ele não tem API de compilador, o que quebra o `.d.ts` do tsup e o TypeDoc.                                                               |
+| Build       | **tsup**, gera ESM + CJS + `.d.ts` em `dist/`.                                                                                                                                         |
+| Testes      | **Vitest**, testes em `packages/*/test/**/*.test.ts`.                                                                                                                                  |
+| tsconfig    | `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `verbatimModuleSyntax` (use `import type`).                                                                        |
+| Decorators  | Padrão TS 5+ (**sem** `experimentalDecorators`).                                                                                                                                       |
+| Node        | >= 20 (`.nvmrc` = 22).                                                                                                                                                                 |
 
 ### Viewer (planejado)
 
@@ -89,9 +89,16 @@ docs/         features.md
 ```bash
 pnpm install
 pnpm build        # todos os pacotes, em ordem de dependência
-pnpm typecheck
+pnpm typecheck      # pacotes + testes (tsconfig.test.json)
+pnpm lint           # ESLint (flat config, typescript-eslint)
+pnpm format         # Prettier (mesma config do bella-review-web)
 pnpm test
+pnpm test:coverage  # falha abaixo de 80%
+pnpm changeset      # toda mudança em pacote publicado precisa de um changeset
 ```
+
+Antes de abrir PR: `pnpm lint && pnpm format:check && pnpm typecheck && pnpm build && pnpm test:coverage`
+(é exatamente o que o CI roda).
 
 ## O que precisa ser documentado
 
