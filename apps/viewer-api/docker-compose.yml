@@ -1,0 +1,20 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: bella-viewer-postgres
+    environment:
+      POSTGRES_USER: bella
+      POSTGRES_PASSWORD: bella
+      POSTGRES_DB: bella_viewer
+    ports:
+      - "5432:5432"
+    volumes:
+      - bella-viewer-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bella -d bella_viewer"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+volumes:
+  bella-viewer-data:
