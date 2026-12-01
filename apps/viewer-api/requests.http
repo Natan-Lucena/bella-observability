@@ -1,22 +1,57 @@
-### Bella Viewer API: requisições de exemplo
-### Rode no VS Code (extensão REST Client) ou importe no Insomnia/Postman.
-### Preencha as variáveis com a saída de `pnpm seed`.
+### Bella Viewer API: fluxo completo
+### Rode no VS Code com a extensão REST Client, de cima para baixo: cada requisição reaproveita o
+### resultado da anterior (token, projeto, key). No Insomnia/Postman, copie os valores à mão.
 
 @baseUrl = http://localhost:3333
-@apiKey = bella_COLE_A_KEY_DO_SEED_AQUI
-@projectId = COLE_O_ID_DO_PROJETO_AQUI
+@email = ana@bella.dev
+@password = senha-forte-123
 
-### Saúde da API
+### 1. Saúde da API
 GET {{baseUrl}}/health
 
-### Ingestão: lote com log, span e métricas (202)
+### 2. Cadastro (201). Se o e-mail já existir (409), pule para o login.
+# @name signup
+POST {{baseUrl}}/api/auth/signup
+Content-Type: application/json
+
+{ "email": "{{email}}", "password": "{{password}}" }
+
+### 3. Login (devolve o JWT, válido por 7 dias)
+# @name login
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{ "email": "{{email}}", "password": "{{password}}" }
+
+@token = {{login.response.body.token}}
+
+### 4. Usuário atual
+GET {{baseUrl}}/api/auth/me
+Authorization: Bearer {{token}}
+
+### 5. Criar projeto (já vem com a primeira API key, exibida só agora)
+# @name project
+POST {{baseUrl}}/api/projects
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "name": "loja-api" }
+
+@projectId = {{project.response.body.project.id}}
+@apiKey = {{project.response.body.apiKey.key}}
+
+### 6. Listar projetos
+GET {{baseUrl}}/api/projects
+Authorization: Bearer {{token}}
+
+### 7. Ingestão com a key do projeto (202): é o que a lib faz
 POST {{baseUrl}}/v1/ingest
 Authorization: Bearer {{apiKey}}
 Content-Type: application/json
 
 {
   "protocolVersion": 1,
-  "sentAt": "2026-11-30T18:42:11.000Z",
+  "sentAt": "2026-12-01T12:00:01.000Z",
   "resource": {
     "service": "requests-http",
     "environment": "dev",
@@ -24,9 +59,9 @@ Content-Type: application/json
   },
   "logs": [
     {
-      "timestamp": "2026-11-30T18:42:07.123Z",
-      "level": "info",
-      "message": "pedido criado",
+      "timestamp": "2026-12-01T12:00:00.050Z",
+      "level": "error",
+      "message": "pagamento recusado",
       "attributes": { "pedidoId": 42 },
       "traceId": "4bf92f3577b34da6a3ce929d0e0e4736",
       "spanId": "00f067aa0ba902b7"
@@ -38,40 +73,66 @@ Content-Type: application/json
       "spanId": "00f067aa0ba902b7",
       "name": "POST /pedidos",
       "kind": "server",
-      "startTime": "2026-11-30T18:42:07.100Z",
-      "endTime": "2026-11-30T18:42:07.180Z",
-      "status": { "code": "ok" }
+      "startTime": "2026-12-01T12:00:00.000Z",
+      "endTime": "2026-12-01T12:00:00.120Z",
+      "status": { "code": "error", "message": "pagamento recusado" }
     }
   ],
   "metrics": [
-    { "type": "counter", "name": "pedidos", "timestamp": "2026-11-30T18:42:10.000Z", "value": 1 }
+    { "type": "counter", "name": "pedidos", "timestamp": "2026-12-01T12:00:00.500Z", "value": 1 }
   ]
 }
 
-### Ingestão sem API key (401 unauthorized)
+### 8. Logs (filtros: level=error,fatal · q=texto · service · traceId · from/to ISO · limit · cursor)
+GET {{baseUrl}}/api/projects/{{projectId}}/logs?level=error&limit=20
+Authorization: Bearer {{token}}
+
+### 9. Traces (filtros: status=error|ok · service · from/to · limit · cursor)
+GET {{baseUrl}}/api/projects/{{projectId}}/traces
+Authorization: Bearer {{token}}
+
+### 10. Detalhe do trace (spans + logs ligados)
+GET {{baseUrl}}/api/projects/{{projectId}}/traces/4bf92f3577b34da6a3ce929d0e0e4736
+Authorization: Bearer {{token}}
+
+### 11. Métricas do projeto
+GET {{baseUrl}}/api/projects/{{projectId}}/metrics
+Authorization: Bearer {{token}}
+
+### 12. Série temporal de uma métrica (padrão: última hora em 60 intervalos)
+GET {{baseUrl}}/api/projects/{{projectId}}/metrics/pedidos?from=2026-12-01T11:00:00.000Z&to=2026-12-01T13:00:00.000Z&buckets=24
+Authorization: Bearer {{token}}
+
+### 13. Resumo do Painel (padrão: últimas 24h)
+GET {{baseUrl}}/api/projects/{{projectId}}/summary?from=2026-12-01T00:00:00.000Z
+Authorization: Bearer {{token}}
+
+### 14. Gerar outra API key
+# @name newKey
+POST {{baseUrl}}/api/projects/{{projectId}}/keys
+Authorization: Bearer {{token}}
+
+### 15. Listar keys (só o prefixo)
+GET {{baseUrl}}/api/projects/{{projectId}}/keys
+Authorization: Bearer {{token}}
+
+### 16. Revogar a key gerada no passo 14
+DELETE {{baseUrl}}/api/projects/{{projectId}}/keys/{{newKey.response.body.apiKey.id}}
+Authorization: Bearer {{token}}
+
+### 17. Renomear o projeto
+PATCH {{baseUrl}}/api/projects/{{projectId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "name": "loja-api-producao" }
+
+### 18. Erros: ingestão sem key (401) e payload inválido (400, aponta o campo)
 POST {{baseUrl}}/v1/ingest
 Content-Type: application/json
 
 { "protocolVersion": 1 }
 
-### Ingestão com payload inválido (400 invalid_payload, aponta o campo)
-POST {{baseUrl}}/v1/ingest
-Authorization: Bearer {{apiKey}}
-Content-Type: application/json
-
-{
-  "protocolVersion": 1,
-  "sentAt": "2026-11-30T18:42:11.000Z",
-  "resource": { "service": "x", "sdk": { "name": "@bella-observability/core", "version": "1" } },
-  "logs": [{ "timestamp": "2026-11-30T18:42:07.123Z", "level": "trace", "message": "nível inválido" }]
-}
-
-### Ingestão com outra versão do protocolo (400 unsupported_version)
-POST {{baseUrl}}/v1/ingest
-Authorization: Bearer {{apiKey}}
-Content-Type: application/json
-
-{ "protocolVersion": 2 }
-
-### Logs do projeto, mais recentes primeiro
-GET {{baseUrl}}/api/projects/{{projectId}}/logs?limit=20
+### 19. Apagar o projeto (remove keys e eventos em cascata)
+DELETE {{baseUrl}}/api/projects/{{projectId}}
+Authorization: Bearer {{token}}
