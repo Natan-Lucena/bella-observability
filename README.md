@@ -349,6 +349,8 @@ conexões abertas, e cada lote enviado pela lib fica abaixo de 4 MB.
 packages/
   protocol/    # contrato de dados lib ↔ Viewer (@bella-observability/protocol)
   core/        # núcleo da biblioteca (@bella-observability/core)
+apps/
+  viewer-api/  # API do Bella Viewer (Express + Drizzle + Postgres), ver apps/viewer-api/README.md
 examples/      # apps que reutilizam a biblioteca
 docs/          # mapa de features e decisões
 ```
