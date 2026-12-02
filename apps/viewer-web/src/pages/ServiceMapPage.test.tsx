@@ -12,7 +12,12 @@ const json = (body: unknown) =>
     headers: { "content-type": "application/json" },
   });
 
-const PROJECT = { id: "p1", name: "Loja da Bella", createdAt: "2026-12-01T00:00:00.000Z" };
+const PROJECT = {
+  id: "p1",
+  name: "Loja da Bella",
+  createdAt: "2026-12-01T00:00:00.000Z",
+  role: "owner",
+};
 const MAP = {
   from: "2026-12-01T00:00:00.000Z",
   to: "2026-12-02T00:00:00.000Z",

@@ -153,6 +153,7 @@ function ProjectCard({ project }: { project: Project }) {
           </span>
           <span className="faint" style={{ fontSize: 12.5 }}>
             Criado em {formatDate(project.createdAt)}
+            {project.role === "viewer" && " · compartilhado com você"}
           </span>
         </div>
         <IconChevronRight size={16} style={{ color: "var(--text3)" }} />
