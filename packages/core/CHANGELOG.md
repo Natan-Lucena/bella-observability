@@ -1,5 +1,12 @@
 # @bella-observability/core
 
+## 0.2.0
+
+### Minor Changes
+
+- 3cefb73: `bellaMiddleware` ganha a opção `normalizeRoute`, ligada por padrão: segmentos numéricos e UUIDs viram `:id` no nome do span, no `http.route` e na métrica `http_server_duration_ms`. Resolve as rotas de `Router` montado em caminho com parâmetro (`/lojas/:lojaId`), que viravam uma rota por ID. Use `normalizeRoute: false` para o comportamento anterior ou passe uma função própria. A função `normalizeRoute` também é exportada pelo subpath `core/express`.
+- a80ec4a: Novo subpath `@bella-observability/core/pg`: instrumentação do Postgres (`pg`), com um span `client` por consulta (`SELECT produtos`) aninhado no span ativo. Duas formas de uso: `instrumentPg(pool, opções)`, que devolve a função que desfaz, e `pgPlugin(pool)`, um `BellaPlugin` desfeito no `bella.shutdown()`. O SQL vai em `db.statement` (cortado em 500 caracteres e mascarado pelo `redact()`); os valores dos parâmetros nunca são guardados. O `pg` é peer dependency opcional.
+
 ## 0.1.1
 
 ### Patch Changes
