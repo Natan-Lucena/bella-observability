@@ -189,6 +189,17 @@ createBella({ plugins: [processMemory()] });
 bella.use(processMemory(10_000));
 ```
 
+O `pgPlugin` da própria lib ([`packages/core/src/pg.ts`](../packages/core/src/pg.ts)) é um exemplo
+completo: o `setup()` envolve o `query` do pool para criar um span por consulta e devolve a função que
+restaura o original, chamada no `shutdown()`.
+
+```ts
+export function pgPlugin(pool: PgPoolLike, options: PgPluginOptions = {}): BellaPlugin {
+  const { name = "pg", ...rest } = options;
+  return { name, setup: (bella) => instrumentPg(pool, { ...rest, bella }) };
+}
+```
+
 Um plugin com o mesmo `name` de outro já registrado é ignorado, com um aviso. Erros no `setup()` ou na
 limpeza vão para o `onError`, sem derrubar a aplicação.
 
