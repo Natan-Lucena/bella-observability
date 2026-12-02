@@ -162,7 +162,7 @@ app.use(bellaErrorHandler()); // registra a exceção no span e repassa o erro
 
 O `express` (4 ou 5) é uma dependência opcional: só é preciso para este subpath.
 
-Opções do `bellaMiddleware`:
+Opções do `bellaMiddleware` (as mesmas dos adapters Fastify e Hono):
 
 | Opção            | Padrão        | O que faz                                                          |
 | ---------------- | ------------- | ------------------------------------------------------------------ |
@@ -188,6 +188,35 @@ app.use(
   }),
 );
 ```
+
+## Fastify
+
+```ts
+import Fastify from "fastify";
+import { bellaFastify } from "@bella-observability/core/fastify";
+
+const app = Fastify();
+await app.register(bellaFastify()); // antes das rotas
+```
+
+O mesmo span, a mesma métrica e o mesmo log do Express. A rota inclui o `prefix` do `register`
+(`/lojas/:lojaId/agendamentos`), e as exceções dos handlers vão para o span pelo hook `onError`. Os hooks
+valem para a aplicação inteira, como num plugin feito com o `fastify-plugin`. O `fastify` (5) é uma
+dependência opcional: só é preciso para este subpath.
+
+## Hono
+
+```ts
+import { Hono } from "hono";
+import { bellaMiddleware } from "@bella-observability/core/hono";
+
+const app = new Hono();
+app.use(bellaMiddleware()); // antes das rotas
+```
+
+O mesmo formato dos outros adapters, com a rota do `app.route()` (`/produtos/:produtoId/avaliacoes`) e as
+exceções que o Hono entrega em `c.error`. O contexto usa o `AsyncLocalStorage` do Node: funciona no Node, no
+Bun e no Deno com compatibilidade Node. O `hono` (4.8 ou superior) é uma dependência opcional.
 
 ## Postgres
 

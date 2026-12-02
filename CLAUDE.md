@@ -69,7 +69,7 @@ arquitetura, atualize também o diagrama correspondente no README.
 
 - `protocol`: schemas **Zod** são a fonte de verdade; tipos via `z.infer`. Timestamps em **ISO-8601**.
 - `core` importa do `protocol` **só tipos** (`import type`).
-- Adapters são **subpaths** do `core` (`@bella-observability/core/express`, `@bella-observability/core/pg`), com o framework/driver como peer dependency opcional.
+- Adapters são **subpaths** do `core` (`@bella-observability/core/express`, `/fastify`, `/hono`, `/pg`), com o framework/driver como peer dependency opcional. A lógica comum dos adapters HTTP fica em `packages/core/src/http-server.ts` (interno): adapter novo só traduz o framework.
 - Config: `createBella({...})` + variáveis `BELLA_*`, com padrões. Decorators usam a instância global (override por opção).
 - Log: `logger.info(mensagem, atributos?)`. Propagação: headers `x-bella-trace-id` + `x-bella-parent-span-id`.
 - **A lib nunca lança erro para a aplicação**: avisa uma vez, chama `onError` se houver, `debug: true` detalha.
@@ -83,7 +83,7 @@ packages/
   protocol/   @bella-observability/protocol   contrato de dados (só tipos e constantes)
   core/       @bella-observability/core       núcleo da lib
 apps/         viewer-api (Express + Drizzle), viewer-web (React + Vite)
-examples/     express-api, worker-cli
+examples/     express-api, worker-cli, fastify-api, hono-api
 api/          função serverless da Vercel
 docs/         features, roadmap, protocolo, guia de extensão, padrões de reuso, deploy
 ```

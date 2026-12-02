@@ -41,17 +41,17 @@ Guia completo da lib: [`packages/core/README.md`](packages/core/README.md).
 
 ## Documentação
 
-| Documento                                                                     | Conteúdo                                                                                     |
-| ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| [`packages/core/README.md`](packages/core/README.md)                          | Uso da lib: configuração, logs, traces, métricas, decorators, Express, processors, exporters |
-| [Referência da API](https://natan-lucena.github.io/bella-observability/)      | Gerada com TypeDoc a partir do código (`pnpm docs:api`)                                      |
-| [`docs/guia-extensao.md`](docs/guia-extensao.md)                              | Como escrever um Exporter, um Processor e um Plugin próprios                                 |
-| [`docs/protocolo.md`](docs/protocolo.md)                                      | Especificação do `POST /v1/ingest`: formato, validação, erros, retry, propagação             |
-| [`apps/viewer-api/README.md`](apps/viewer-api/README.md)                      | API do Viewer: rotas, variáveis de ambiente, setup local                                     |
-| [`apps/viewer-web/README.md`](apps/viewer-web/README.md)                      | Front do Viewer                                                                              |
-| [`examples/README.md`](examples/README.md)                                    | Os dois apps de exemplo e o `pnpm demo`                                                      |
-| [`docs/deploy.md`](docs/deploy.md)                                            | Publicação no npm e deploy na Vercel + Neon                                                  |
-| [`docs/features.md`](docs/features.md) · [`docs/roadmap.md`](docs/roadmap.md) | Mapa de features, decisões e ordem de implementação                                          |
+| Documento                                                                     | Conteúdo                                                                                                    |
+| ----------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| [`packages/core/README.md`](packages/core/README.md)                          | Uso da lib: configuração, logs, traces, métricas, decorators, Express, Fastify, Hono, processors, exporters |
+| [Referência da API](https://natan-lucena.github.io/bella-observability/)      | Gerada com TypeDoc a partir do código (`pnpm docs:api`)                                                     |
+| [`docs/guia-extensao.md`](docs/guia-extensao.md)                              | Como escrever um Exporter, um Processor e um Plugin próprios                                                |
+| [`docs/protocolo.md`](docs/protocolo.md)                                      | Especificação do `POST /v1/ingest`: formato, validação, erros, retry, propagação                            |
+| [`apps/viewer-api/README.md`](apps/viewer-api/README.md)                      | API do Viewer: rotas, variáveis de ambiente, setup local                                                    |
+| [`apps/viewer-web/README.md`](apps/viewer-web/README.md)                      | Front do Viewer                                                                                             |
+| [`examples/README.md`](examples/README.md)                                    | Os apps de exemplo (Express, Worker, Fastify, Hono) e o `pnpm demo`                                         |
+| [`docs/deploy.md`](docs/deploy.md)                                            | Publicação no npm e deploy na Vercel + Neon                                                                 |
+| [`docs/features.md`](docs/features.md) · [`docs/roadmap.md`](docs/roadmap.md) | Mapa de features, decisões e ordem de implementação                                                         |
 
 ---
 
@@ -71,14 +71,16 @@ Guia completo da lib: [`packages/core/README.md`](packages/core/README.md).
 
 ## 1. Visão geral
 
-A **mesma biblioteca** é usada em duas aplicações diferentes (uma API Express e um Worker). Cada uma se
-identifica com sua própria API key, e os dados das duas aparecem no Bella Viewer.
+A **mesma biblioteca** é usada em aplicações diferentes (APIs em Express, Fastify e Hono, e um Worker). Cada
+uma se identifica com sua própria API key, e os dados de todas aparecem no Bella Viewer.
 
 ```mermaid
 flowchart LR
     subgraph apps["Aplicações que reutilizam a lib"]
         api["examples/express-api<br/>createBella({ apiKey })"]
         worker["examples/worker-cli<br/>createBella({ apiKey })"]
+        fastify["examples/fastify-api<br/>createBella({ apiKey })"]
+        hono["examples/hono-api<br/>createBella({ apiKey })"]
     end
 
     subgraph viewer["Bella Viewer"]
@@ -91,6 +93,8 @@ flowchart LR
 
     api -- "POST /v1/ingest<br/>Bearer API key" --> back
     worker -- "POST /v1/ingest<br/>Bearer API key" --> back
+    fastify -- "POST /v1/ingest" --> back
+    hono -- "POST /v1/ingest" --> back
     back --> db
     user -- "login" --> front
     front -- "/api<br/>Bearer JWT" --> back
@@ -106,15 +110,23 @@ flowchart TB
         main["core<br/><i>logs, métricas, traces, exporters</i>"]
         express["core/express<br/><i>adapter Express (subpath)</i>"]
         pgsub["core/pg<br/><i>plugin Postgres (subpath)</i>"]
+        fastifysub["core/fastify<br/><i>adapter Fastify (subpath)</i>"]
+        honosub["core/hono<br/><i>adapter Hono (subpath)</i>"]
+        http["núcleo HTTP<br/><i>interno: span, rota, métrica, log</i>"]
     end
 
     vapi["apps/viewer-api"]
     vweb["apps/viewer-web"]
     ex1["examples/express-api"]
     ex2["examples/worker-cli"]
+    ex3["examples/fastify-api"]
+    ex4["examples/hono-api"]
 
     main -- "só tipos" --> protocol
-    express --> main
+    express --> http
+    fastifysub --> http
+    honosub --> http
+    http --> main
     pgsub --> main
     vapi -- "valida /v1/ingest" --> protocol
     vapi --> pgsub
@@ -122,14 +134,18 @@ flowchart TB
     ex1 --> express
     ex1 --> pgsub
     ex2 --> main
+    ex3 --> fastifysub
+    ex4 --> honosub
 ```
 
 O `protocol` é o **contrato** entre quem envia (a lib) e quem recebe (o Viewer). Os tipos são inferidos dos
 schemas Zod: o back valida o payload com o mesmo schema que define os tipos usados pela lib.
 
 O adapter Express é um **subpath** do `core` (`import { bellaMiddleware } from "@bella-observability/core/express"`),
-e o `express` é uma _peer dependency_ opcional: quem não usa Express não o instala. A instrumentação do
-Postgres segue o mesmo modelo: `@bella-observability/core/pg`, com o `pg` como _peer dependency_ opcional.
+e o `express` é uma _peer dependency_ opcional: quem não usa Express não o instala. Os adapters Fastify
+(`core/fastify`) e Hono (`core/hono`) seguem o mesmo modelo, e os três usam um núcleo HTTP interno comum:
+cada adapter só traduz a requisição e a resposta do seu framework. A instrumentação do Postgres também:
+`@bella-observability/core/pg`, com o `pg` como _peer dependency_ opcional.
 
 ## 3. Pipeline interno da lib
 
@@ -140,7 +156,7 @@ flowchart LR
     subgraph instr["Instrumentação"]
         fn["API funcional<br/>bella.trace() / logger.info()"]
         deco["Decorators<br/>@Traced @Timed @Counted"]
-        mw["Adapters<br/>middleware Express"]
+        mw["Adapters<br/>Express, Fastify, Hono"]
     end
 
     subgraph proc["Processors (em cadeia)"]
@@ -226,15 +242,15 @@ classDiagram
     HttpExporter <|-- BellaViewerExporter
 ```
 
-| Padrão                  | Onde                                                                         |
-| ----------------------- | ---------------------------------------------------------------------------- |
-| Facade                  | `createBella()` esconde a montagem do pipeline                               |
-| Strategy / Plugin       | `Exporter`, `Processor` e `Plugin` são trocáveis                             |
-| Chain of Responsibility | Processors em cadeia; qualquer um pode descartar o evento                    |
-| Template Method         | `BaseExporter` cuida de batching e retry; a subclasse implementa só `send()` |
-| Decorator               | `@Traced`, `@Timed`, `@Counted`                                              |
-| Adapter                 | Middleware Express; `instrumentPg` envolve o `query` do `pg`                 |
-| Injeção de dependência  | Relógio, gerador de IDs e `fetch` injetáveis                                 |
+| Padrão                  | Onde                                                                                          |
+| ----------------------- | --------------------------------------------------------------------------------------------- |
+| Facade                  | `createBella()` esconde a montagem do pipeline                                                |
+| Strategy / Plugin       | `Exporter`, `Processor` e `Plugin` são trocáveis                                              |
+| Chain of Responsibility | Processors em cadeia; qualquer um pode descartar o evento                                     |
+| Template Method         | `BaseExporter` cuida de batching e retry; a subclasse implementa só `send()`                  |
+| Decorator               | `@Traced`, `@Timed`, `@Counted`                                                               |
+| Adapter                 | Middleware Express, plugin Fastify, middleware Hono; `instrumentPg` envolve o `query` do `pg` |
+| Injeção de dependência  | Relógio, gerador de IDs e `fetch` injetáveis                                                  |
 
 ## 5. Fluxo de ingestão
 
@@ -403,13 +419,15 @@ com a lib e aparece no painel como o serviço `bella-viewer-api`
 ```
 packages/
   protocol/      # contrato de dados lib ↔ Viewer (@bella-observability/protocol)
-  core/          # a biblioteca (@bella-observability/core), com os subpaths core/express e core/pg
+  core/          # a biblioteca (@bella-observability/core), com os subpaths core/express, core/fastify, core/hono e core/pg
 apps/
   viewer-api/    # API do Bella Viewer (Express + Drizzle + Postgres)
   viewer-web/    # front do Bella Viewer (React + Vite, estilo Apple)
 examples/
   express-api/   # loja fake: middleware, decorators, redact
   worker-cli/    # worker: API funcional, fetch instrumentado, métricas de fila
+  fastify-api/   # agenda de banho e tosa: plugin bellaFastify
+  hono-api/      # avaliações de produtos: bellaMiddleware do core/hono
 api/             # função serverless da Vercel (aponta para a viewer-api empacotada)
 scripts/demo.mjs # demo: dois serviços, um trace atravessando os dois
 .changeset/      # mudanças pendentes para a próxima versão publicada no npm
