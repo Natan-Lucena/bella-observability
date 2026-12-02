@@ -26,7 +26,10 @@ export async function seedProject(db: Db, name = "loja") {
     .insert(schema.users)
     .values({ email: `${name}-${crypto.randomUUID()}@teste.dev`, passwordHash: "x" })
     .returning();
-  const [project] = await db.insert(schema.projects).values({ userId: user!.id, name }).returning();
+  const [project] = await db.insert(schema.projects).values({ name }).returning();
+  await db
+    .insert(schema.projectMembers)
+    .values({ projectId: project!.id, userId: user!.id, role: "owner" });
   const { key, prefix, hash } = generateApiKey();
   const [apiKey] = await db
     .insert(schema.apiKeys)

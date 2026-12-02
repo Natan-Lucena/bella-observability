@@ -1,6 +1,8 @@
 import type { Attributes, SpanEvent } from "@bella-observability/protocol";
+import { sql } from "drizzle-orm";
 import {
   bigserial,
+  check,
   doublePrecision,
   index,
   integer,
@@ -24,18 +26,45 @@ export const users = pgTable("users", {
   createdAt: createdAt(),
 });
 
-/** Projetos de cada usuário (V14). */
+/** Projetos (V14). Quem acessa cada um fica em {@link projectMembers} (M14). */
 export const projects = pgTable(
   "projects",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    userId: uuid("user_id")
-      .notNull()
-      .references(() => users.id, { onDelete: "cascade" }),
+    /**
+     * Dono no modelo antigo, antes do M14. **Não use**: o acesso vem de {@link projectMembers}.
+     * Fica, opcional, só durante a troca de versão (expand/contract): o código anterior ao M14 ainda
+     * lê e grava esta coluna. Sai na migration seguinte, que copia o que faltar e apaga a coluna.
+     */
+    legacyUserId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
     createdAt: createdAt(),
   },
-  (t) => [index("projects_user_idx").on(t.userId)],
+  (t) => [index("projects_user_idx").on(t.legacyUserId)],
+);
+
+/** Papéis num projeto (M14): `owner` gerencia tudo; `viewer` só lê. */
+export const PROJECT_ROLES = ["owner", "viewer"] as const;
+export type ProjectRole = (typeof PROJECT_ROLES)[number];
+
+/** Membros de cada projeto (M14). Todo projeto tem pelo menos um `owner`. */
+export const projectMembers = pgTable(
+  "project_members",
+  {
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    role: text("role", { enum: PROJECT_ROLES }).notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.projectId, t.userId] }),
+    index("project_members_user_idx").on(t.userId),
+    check("project_members_role_check", sql`${t.role} in ('owner', 'viewer')`),
+  ],
 );
 
 /** API keys dos projetos (V09). Só o hash SHA-256 é guardado (Q24). */

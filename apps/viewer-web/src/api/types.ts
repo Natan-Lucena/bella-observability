@@ -10,9 +10,21 @@ export interface User {
   email: string;
 }
 
+/** Papel do usuário num projeto (M14): `owner` gerencia tudo; `viewer` só lê. */
+export type ProjectRole = "owner" | "viewer";
+
 export interface Project {
   id: string;
   name: string;
+  createdAt: string;
+  /** Papel do usuário logado neste projeto. */
+  role: ProjectRole;
+}
+
+export interface ProjectMember {
+  userId: string;
+  email: string;
+  role: ProjectRole;
   createdAt: string;
 }
 

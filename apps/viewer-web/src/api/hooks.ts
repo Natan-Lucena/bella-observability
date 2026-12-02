@@ -11,6 +11,8 @@ import type {
   NewApiKey,
   Page,
   Project,
+  ProjectMember,
+  ProjectRole,
   ServiceMap,
   Summary,
   TraceDetail,
@@ -86,6 +88,61 @@ export function useRevokeKey(projectId: string) {
     mutationFn: (keyId: string) =>
       api<{ apiKey: ApiKeyInfo }>(`${base(projectId)}/keys/${keyId}`, { method: "DELETE" }),
     onSuccess: () => client.invalidateQueries({ queryKey: ["keys", projectId] }),
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Membros (M14)
+// ---------------------------------------------------------------------------
+
+export function useMembers(projectId: string) {
+  return useQuery({
+    queryKey: ["members", projectId],
+    queryFn: () =>
+      api<{ items: ProjectMember[] }>(`${base(projectId)}/members`).then((r) => r.items),
+  });
+}
+
+export function useInviteMember(projectId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (invite: { email: string; role: ProjectRole }) =>
+      api<{ member: ProjectMember }>(`${base(projectId)}/members`, {
+        method: "POST",
+        json: invite,
+      }),
+    onSuccess: () => client.invalidateQueries({ queryKey: ["members", projectId] }),
+  });
+}
+
+export function useChangeRole(projectId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ userId, role }: { userId: string; role: ProjectRole }) =>
+      api<{ member: ProjectMember }>(`${base(projectId)}/members/${userId}`, {
+        method: "PATCH",
+        json: { role },
+      }),
+    onSuccess: () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: ["members", projectId] }),
+        // O próprio papel pode ter mudado.
+        client.invalidateQueries({ queryKey: ["projects"] }),
+      ]),
+  });
+}
+
+/** Remove um membro ou, com o próprio id, sai do projeto. */
+export function useRemoveMember(projectId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (userId: string) =>
+      api<void>(`${base(projectId)}/members/${userId}`, { method: "DELETE" }),
+    onSuccess: () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: ["members", projectId] }),
+        client.invalidateQueries({ queryKey: ["projects"] }),
+      ]),
   });
 }
 
