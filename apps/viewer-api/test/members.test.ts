@@ -136,6 +136,41 @@ describe("compartilhar projeto", () => {
     expect((await asBia("patch", `/members/${ana.id}`, { role: "owner" })).status).toBe(404);
   });
 
+  it("dois owners se rebaixando ou saindo ao mesmo tempo não deixam o projeto sem owner", async () => {
+    const { ana, bia, asAna, asBia } = await setup();
+    await asAna("post", "/members", { email: "bia@teste.dev", role: "owner" });
+    const owners = async () =>
+      (await asAna("get", "/members")).body.items.filter(
+        (m: { role: string }) => m.role === "owner",
+      ).length as number;
+
+    // Cada uma rebaixa a outra, em paralelo: só uma pode conseguir.
+    const demoted = await Promise.all([
+      asAna("patch", `/members/${bia.id}`, { role: "viewer" }),
+      asBia("patch", `/members/${ana.id}`, { role: "viewer" }),
+    ]);
+    // A outra recebe 403 (já foi rebaixada) ou 409 (seria a última owner), conforme a ordem.
+    expect(demoted.filter((r) => r.status === 200)).toHaveLength(1);
+    expect(demoted.find((r) => r.status !== 200)?.status).toBeOneOf([403, 409]);
+    expect(await owners()).toBe(1);
+
+    // De novo com duas owners, as duas saem em paralelo: uma fica.
+    const owner = demoted[0]!.status === 200 ? asAna : asBia;
+    const viewerId = owner === asAna ? bia.id : ana.id;
+    await owner("patch", `/members/${viewerId}`, { role: "owner" });
+    const left = await Promise.all([
+      asAna("delete", `/members/${ana.id}`),
+      asBia("delete", `/members/${bia.id}`),
+    ]);
+    expect(left.map((r) => r.status).sort()).toEqual([204, 409]);
+    const remaining = left[0]!.status === 204 ? asBia : asAna;
+    expect(
+      (await remaining("get", "/members")).body.items.filter(
+        (m: { role: string }) => m.role === "owner",
+      ),
+    ).toHaveLength(1);
+  });
+
   it("o viewer pode sair do projeto; o owner pode remover um membro", async () => {
     const { bia, asAna, asBia } = await setup();
     await asAna("post", "/members", { email: "bia@teste.dev" });

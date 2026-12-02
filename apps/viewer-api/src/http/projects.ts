@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
 import { type Response, Router } from "express";
 import { z } from "zod";
 
@@ -84,13 +84,22 @@ async function createKey(db: Db, projectId: string) {
   return { ...created!, key };
 }
 
-/** Quantos owners o projeto tem: o último não pode sair nem ser rebaixado. */
-async function ownerCount(db: Db, projectId: string): Promise<number> {
-  const [row] = await db
-    .select({ owners: count() })
+type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
+
+/**
+ * Garante que `userId` não é o último owner do projeto. Roda dentro da transação que vai rebaixar
+ * ou remover o membro e trava as linhas dos owners (`for update`) até o fim dela: dois owners se
+ * rebaixando ao mesmo tempo esperam um pelo outro, e o segundo já vê só um owner.
+ */
+async function assertNotLastOwner(tx: Tx, projectId: string, userId: string, message: string) {
+  const owners = await tx
+    .select({ userId: projectMembers.userId })
     .from(projectMembers)
-    .where(and(eq(projectMembers.projectId, projectId), eq(projectMembers.role, "owner")));
-  return row?.owners ?? 0;
+    .where(and(eq(projectMembers.projectId, projectId), eq(projectMembers.role, "owner")))
+    .for("update");
+  if (owners.length <= 1 && owners.some((owner) => owner.userId === userId)) {
+    throw new ApiError("conflict", message);
+  }
 }
 
 async function findMember(db: Db, projectId: string, userId: string) {
@@ -230,13 +239,15 @@ export function projectsRouter(db: Db): Router {
     const { userId } = parseOr400(MemberParams, req.params);
     const { role } = parseOr400(RoleSchema, req.body);
     const member = await findMember(db, projectId, userId);
-    if (member.role === "owner" && role !== "owner" && (await ownerCount(db, projectId)) <= 1) {
-      throw new ApiError("conflict", "o projeto precisa de pelo menos um owner");
-    }
-    await db
-      .update(projectMembers)
-      .set({ role })
-      .where(and(eq(projectMembers.projectId, projectId), eq(projectMembers.userId, userId)));
+    await db.transaction(async (tx) => {
+      if (role !== "owner") {
+        await assertNotLastOwner(tx, projectId, userId, "o projeto precisa de pelo menos um owner");
+      }
+      await tx
+        .update(projectMembers)
+        .set({ role })
+        .where(and(eq(projectMembers.projectId, projectId), eq(projectMembers.userId, userId)));
+    });
     res.json({ member: { ...member, role } });
   });
 
@@ -245,16 +256,18 @@ export function projectsRouter(db: Db): Router {
     const { userId } = parseOr400(MemberParams, req.params);
     const self = userId === userIdOf(res);
     const { projectId } = await projectAccess(db, res, req.params, self ? undefined : "owner");
-    const member = await findMember(db, projectId, userId);
-    if (member.role === "owner" && (await ownerCount(db, projectId)) <= 1) {
-      throw new ApiError(
-        "conflict",
+    await findMember(db, projectId, userId);
+    await db.transaction(async (tx) => {
+      await assertNotLastOwner(
+        tx,
+        projectId,
+        userId,
         "o projeto precisa de pelo menos um owner: promova outro membro ou exclua o projeto",
       );
-    }
-    await db
-      .delete(projectMembers)
-      .where(and(eq(projectMembers.projectId, projectId), eq(projectMembers.userId, userId)));
+      await tx
+        .delete(projectMembers)
+        .where(and(eq(projectMembers.projectId, projectId), eq(projectMembers.userId, userId)));
+    });
     res.status(204).end();
   });
 
