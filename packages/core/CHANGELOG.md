@@ -1,5 +1,12 @@
 # @bella-observability/core
 
+## 0.3.0
+
+### Minor Changes
+
+- 3874196: Novo subpath `@bella-observability/core/fastify` com o plugin `bellaFastify()`: um span `server` por requisição, com o mesmo formato do adapter Express (rota normalizada com o `prefix` do `register`, métrica `http_server_duration_ms`, log por requisição, exceções do handler no span, propagação pelos headers `x-bella-*`). Aceita as mesmas opções do `bellaMiddleware` do Express. O `fastify` (5) é peer dependency opcional.
+- 3874196: Novo subpath `@bella-observability/core/hono` com o `bellaMiddleware()` para Hono: um span `server` por requisição, com o mesmo formato do adapter Express (rota do `app.route()` normalizada, métrica `http_server_duration_ms`, log por requisição, exceções dos handlers no span, propagação pelos headers `x-bella-*`). Aceita as mesmas opções. O `hono` (4.8 ou superior) é peer dependency opcional; o contexto usa `AsyncLocalStorage` (Node, Bun ou Deno com compatibilidade Node).
+
 ## 0.2.0
 
 ### Minor Changes
