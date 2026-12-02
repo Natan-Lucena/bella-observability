@@ -8,6 +8,7 @@ import { AuthPage } from "./pages/AuthPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { LogsPage } from "./pages/LogsPage";
 import { MetricsPage } from "./pages/MetricsPage";
+import { ServiceMapPage } from "./pages/ServiceMapPage";
 import { ProjectsPage } from "./pages/ProjectsPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { TraceDetailPage } from "./pages/TraceDetailPage";
@@ -41,6 +42,7 @@ export function AppRoutes() {
           <Route path="logs" element={<LogsPage />} />
           <Route path="traces" element={<TracesPage />} />
           <Route path="traces/:traceId" element={<TraceDetailPage />} />
+          <Route path="map" element={<ServiceMapPage />} />
           <Route path="metrics" element={<MetricsPage />} />
           <Route path="settings" element={<SettingsPage />} />
         </Route>

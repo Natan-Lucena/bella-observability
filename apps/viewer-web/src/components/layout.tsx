@@ -14,6 +14,7 @@ import {
   IconMoon,
   IconPlus,
   IconSun,
+  IconMap,
   IconTraces,
   IconUpDown,
 } from "./icons";
@@ -64,6 +65,7 @@ const NAV = [
   { to: "", label: "Painel", icon: IconGrid, end: true },
   { to: "logs", label: "Logs", icon: IconList, end: false },
   { to: "traces", label: "Traces", icon: IconTraces, end: false },
+  { to: "map", label: "Mapa", icon: IconMap, end: false },
   { to: "metrics", label: "Métricas", icon: IconBars, end: false },
   { to: "settings", label: "Configurações", icon: IconGear, end: false },
 ];

@@ -124,3 +124,32 @@ export interface Summary {
   logSeries: number[];
   services: string[];
 }
+
+/** Nó do mapa de serviços: um serviço instrumentado ou um banco (`db:postgresql`). */
+export interface ServiceMapNode {
+  id: string;
+  name: string;
+  kind: "service" | "database";
+  /** Requisições recebidas (spans raiz ou `server`); para bancos, consultas recebidas. */
+  requests: number;
+  errors: number;
+  avgMs: number | null;
+}
+
+/** Ligação do mapa: `call` entre serviços ou `database` (serviço → banco). */
+export interface ServiceMapEdge {
+  source: string;
+  target: string;
+  kind: "call" | "database";
+  calls: number;
+  errors: number;
+  avgMs: number;
+  p95Ms: number;
+}
+
+export interface ServiceMap {
+  from: string;
+  to: string;
+  nodes: ServiceMapNode[];
+  edges: ServiceMapEdge[];
+}
