@@ -229,12 +229,16 @@ describe("migration 0002", () => {
           role: "owner",
         },
       ]);
-      const columns = await client.query(
-        "select column_name from information_schema.columns where table_name = 'projects'",
+      // Expand/contract: a coluna antiga fica, opcional, para o código anterior ao M14 seguir
+      // funcionando durante a troca de versão.
+      const column = await client.query(
+        "select is_nullable from information_schema.columns where table_name = 'projects' and column_name = 'user_id'",
       );
-      expect(columns.rows.map((r) => (r as { column_name: string }).column_name)).not.toContain(
-        "user_id",
-      );
+      expect(column.rows).toEqual([{ is_nullable: "YES" }]);
+      // Rodar de novo não duplica (ON CONFLICT DO NOTHING).
+      await client.exec(`insert into project_members (project_id, user_id, role)
+        select id, user_id, 'owner' from projects where user_id is not null on conflict do nothing`);
+      expect((await client.query("select * from project_members")).rows).toHaveLength(1);
     } finally {
       await client.close();
     }

@@ -27,11 +27,21 @@ export const users = pgTable("users", {
 });
 
 /** Projetos (V14). Quem acessa cada um fica em {@link projectMembers} (M14). */
-export const projects = pgTable("projects", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  name: text("name").notNull(),
-  createdAt: createdAt(),
-});
+export const projects = pgTable(
+  "projects",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /**
+     * Dono no modelo antigo, antes do M14. **Não use**: o acesso vem de {@link projectMembers}.
+     * Fica, opcional, só durante a troca de versão (expand/contract): o código anterior ao M14 ainda
+     * lê e grava esta coluna. Sai na migration seguinte, que copia o que faltar e apaga a coluna.
+     */
+    legacyUserId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("projects_user_idx").on(t.legacyUserId)],
+);
 
 /** Papéis num projeto (M14): `owner` gerencia tudo; `viewer` só lê. */
 export const PROJECT_ROLES = ["owner", "viewer"] as const;
