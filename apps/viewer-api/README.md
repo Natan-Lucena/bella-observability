@@ -43,7 +43,8 @@ Com `BELLA_API_KEY` e `BELLA_ENDPOINT` definidas, a API usa a `@bella-observabil
 `bella-viewer-api`:
 
 - **Traces:** um span por requisição (`bellaMiddleware`), com um span filho por consulta ao Postgres
-  (`SELECT logs`, `INSERT spans`...) e pelo hash de senha (`scrypt.verify`).
+  (`SELECT logs`, `INSERT spans`..., via `instrumentPg` de `@bella-observability/core/pg`) e pelo hash de
+  senha (`scrypt.verify`).
 - **Logs:** um por requisição, `warn` em 4xx e `error` em 5xx; a limpeza diária registra o que apagou.
 - **Métricas:** `http_server_duration_ms` por rota e status, `ingest_events` por tipo e serviço,
   `ingest_rate_limited`, `auth_logins` por resultado, `auth_signups` e `projects_created`.

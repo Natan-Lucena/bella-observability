@@ -4,7 +4,6 @@ import { type Bella, createBella, getBella, redact } from "@bella-observability/
 import { bellaErrorHandler, bellaMiddleware } from "@bella-observability/core/express";
 import { INGEST_PATH } from "@bella-observability/protocol/constants";
 import type { ErrorRequestHandler, RequestHandler } from "express";
-import type pg from "pg";
 
 import { ApiError } from "./http/errors.js";
 
@@ -93,51 +92,5 @@ export function observabilityErrorHandler(): ErrorRequestHandler {
       return;
     }
     record(error, req, res, next);
-  };
-}
-
-/** Comando SQL e tabela principal, para dar nome aos spans do banco (ex.: `SELECT logs`). */
-function describeQuery(text: string): { operation: string; table: string | undefined } {
-  const operation = /^\s*(\w+)/.exec(text)?.[1]?.toUpperCase() ?? "QUERY";
-  const table = /\b(?:from|into|update)\s+"?(\w+)"?/i.exec(text)?.[1];
-  return { operation, table };
-}
-
-/**
- * Cria um span `client` para cada consulta ao Postgres. Os spans ficam aninhados no span da
- * requisição, formando o trace ponta a ponta.
- *
- * O Drizzle usa `pool.query` nas consultas avulsas e `client.query` dentro de transações; os dois
- * são instrumentados. O `pool.query` chama o `client.query` na forma com callback, que fica sem
- * span, então nada sai duplicado.
- */
-export function instrumentPool(pool: pg.Pool): void {
-  wrapQuery(pool);
-  pool.on("connect", (client) => wrapQuery(client));
-}
-
-function wrapQuery(target: { query: unknown }): void {
-  const original = (target.query as (...args: unknown[]) => unknown).bind(target);
-  target.query = (...args: unknown[]) => {
-    const bella = observer();
-    // Forma com callback: segue sem span (ver acima).
-    if (!bella || typeof args[args.length - 1] === "function") return original(...args);
-    const first = args[0];
-    const text =
-      typeof first === "string" ? first : ((first as { text?: string } | null)?.text ?? "");
-    const { operation, table } = describeQuery(text);
-    return bella.trace(
-      table ? `${operation} ${table}` : operation,
-      {
-        kind: "client",
-        attributes: {
-          "db.system": "postgresql",
-          "db.operation": operation,
-          ...(table && { "db.table": table }),
-          "db.statement": text.length > 500 ? `${text.slice(0, 500)}…` : text,
-        },
-      },
-      () => original(...args) as Promise<unknown>,
-    );
   };
 }
