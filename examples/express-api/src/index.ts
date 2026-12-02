@@ -1,7 +1,9 @@
 import { createBella, redact } from "@bella-observability/core";
 import { bellaErrorHandler, bellaMiddleware } from "@bella-observability/core/express";
+import { pgPlugin } from "@bella-observability/core/pg";
 import express, { type ErrorRequestHandler } from "express";
 
+import { pool } from "./db.js";
 import { EstoqueInsuficienteError, PedidoService } from "./pedidos.js";
 
 /**
@@ -16,6 +18,8 @@ const bella = createBella({
   // Na demo, as métricas vão a cada 2 s (o padrão é 10 s) para aparecerem logo no Viewer.
   metricsIntervalMs: 2000,
 });
+// Plugin: um span por consulta ao Postgres, desfeito no shutdown.
+bella.use(pgPlugin(pool));
 
 const pedidos = new PedidoService();
 const app = express();

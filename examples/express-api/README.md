@@ -2,14 +2,14 @@
 
 Uma loja fake instrumentada com a Bella. Mostra a lib num servidor web:
 
-| Recurso da lib                                                              | Onde                                                |
-| --------------------------------------------------------------------------- | --------------------------------------------------- |
-| `createBella()` com `redact()`                                              | [`src/index.ts`](src/index.ts)                      |
-| Middleware Express (`core/express`): span por requisição, rota, status, log | [`src/index.ts`](src/index.ts)                      |
-| `bellaErrorHandler()`: a exceção da rota `/erro` vai para o span            | [`src/index.ts`](src/index.ts)                      |
-| Decorators `@Traced`, `@Timed`, `@Counted`                                  | [`src/pedidos.ts`](src/pedidos.ts), `PedidoService` |
-| `bella.trace()` com `kind: "client"` para cada consulta ao "banco"          | [`src/pedidos.ts`](src/pedidos.ts), `Repositorio`   |
-| Métricas: counter `pedidos_criados`, gauge `estoque`                        | [`src/pedidos.ts`](src/pedidos.ts)                  |
+| Recurso da lib                                                                       | Onde                                                     |
+| ------------------------------------------------------------------------------------ | -------------------------------------------------------- |
+| `createBella()` com `redact()`                                                       | [`src/index.ts`](src/index.ts)                           |
+| Middleware Express (`core/express`): span por requisição, rota, status, log          | [`src/index.ts`](src/index.ts)                           |
+| `bellaErrorHandler()`: a exceção da rota `/erro` vai para o span                     | [`src/index.ts`](src/index.ts)                           |
+| Decorators `@Traced`, `@Timed`, `@Counted`                                           | [`src/pedidos.ts`](src/pedidos.ts), `PedidoService`      |
+| Plugin `pgPlugin` (`core/pg`): um span por consulta SQL, sem código no `Repositorio` | [`src/index.ts`](src/index.ts), [`src/db.ts`](src/db.ts) |
+| Métricas: counter `pedidos_criados`, gauge `estoque`                                 | [`src/pedidos.ts`](src/pedidos.ts)                       |
 
 ## Rotas
 
@@ -26,5 +26,10 @@ Uma loja fake instrumentada com a Bella. Mostra a lib num servidor web:
 pnpm start                                                      # http://localhost:4000, eventos no console
 BELLA_API_KEY=bella_... BELLA_ENDPOINT=http://localhost:3333 pnpm start   # envia ao Viewer
 ```
+
+O banco é um Postgres em memória ([pg-mem](https://github.com/oguimbal/pg-mem)), com a mesma API do
+`pg.Pool`: nada para instalar, e o trace mostra o SQL real (`SELECT produtos`, `UPDATE produtos`,
+`INSERT pedidos`). Com um Postgres de verdade, troque o pool em [`src/db.ts`](src/db.ts) por
+`new pg.Pool({ connectionString })`; o `bella.use(pgPlugin(pool))` continua igual.
 
 Para ver o trace atravessando dois serviços, use o `pnpm demo` na raiz (ver [`../README.md`](../README.md)).
