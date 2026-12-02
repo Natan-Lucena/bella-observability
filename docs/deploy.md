@@ -95,7 +95,7 @@ VIEWER_URL=https://SEU-PROJETO.vercel.app pnpm demo
 | Item                 | Onde                                                                  |
 | -------------------- | --------------------------------------------------------------------- |
 | Viewer (front + API) | https://bella-observability.vercel.app                                |
-| Lib no npm           | https://www.npmjs.com/package/@bella-observability/core (`0.1.1`)     |
+| Lib no npm           | https://www.npmjs.com/package/@bella-observability/core (`0.3.0`)     |
 | Contrato no npm      | https://www.npmjs.com/package/@bella-observability/protocol (`0.1.0`) |
 | Referência da API    | https://natan-lucena.github.io/bella-observability/                   |
 | Banco                | Neon, `sa-east-1`                                                     |
