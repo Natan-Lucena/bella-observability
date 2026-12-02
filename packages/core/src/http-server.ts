@@ -1,9 +1,6 @@
-/**
- * Núcleo comum dos adapters de servidor HTTP (Express, Fastify, Hono). Módulo interno: cada adapter
- * só traduz a requisição e a resposta do seu framework, e toda a regra de observabilidade fica aqui.
- *
- * @internal
- */
+// Núcleo comum dos adapters de servidor HTTP (Express, Fastify, Hono). Módulo interno: cada adapter
+// só traduz a requisição e a resposta do seu framework, e toda a regra de observabilidade fica aqui.
+// Só o tipo `HttpServerOptions` é público (reexportado pelo índice e pelos adapters).
 import { type Bella, getBella } from "./bella.js";
 import { extractTraceContext, type HeadersInput } from "./propagation.js";
 import type { Span } from "./tracing.js";
