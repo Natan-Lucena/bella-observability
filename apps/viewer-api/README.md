@@ -134,6 +134,14 @@ Todas em `/api/projects/:projectId`. Datas em ISO-8601.
 - **Senhas:** scrypt (`node:crypto`), no formato `scrypt$N$r$p$salt$hash`.
 - **API keys:** o banco guarda só o hash SHA-256; a key aparece uma única vez.
 - **Login:** a mesma mensagem para e-mail inexistente e senha errada, para não revelar quais e-mails têm conta.
+- **Convite de membro (trade-off aceito):** ao contrário do login, o `POST /members` diz quando o e-mail
+  não tem conta (`404`), para ajudar quem convida. Como qualquer usuário pode criar um projeto e virar
+  owner, isso permite descobrir quais e-mails estão cadastrados no Viewer. Para um projeto acadêmico, a
+  mensagem útil compensa; a solução futura é um convite pendente, que responde igual nos dois casos e é
+  aceito quando a pessoa se cadastra.
+- **Último owner:** rebaixar ou remover um owner trava as linhas dos owners do projeto
+  (`select ... for update`) na mesma transação da alteração, então dois owners agindo ao mesmo tempo não
+  deixam o projeto sem nenhum.
 
 ## Banco
 
