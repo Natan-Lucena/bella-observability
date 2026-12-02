@@ -189,6 +189,33 @@ app.use(
 );
 ```
 
+## Postgres
+
+```ts
+import pg from "pg";
+import { instrumentPg, pgPlugin } from "@bella-observability/core/pg";
+
+const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
+bella.use(pgPlugin(pool)); // como plugin: desfeito no bella.shutdown()
+// ou: const desfazer = instrumentPg(pool);
+```
+
+Cada consulta vira um span `client` dentro do span ativo (o da requisição, por exemplo), com o nome do
+comando e da tabela (`SELECT produtos`) e os atributos `db.system`, `db.operation`, `db.table` e
+`db.statement`. Funciona com o Drizzle, o Kysely ou SQL direto, e com objetos compatíveis com o `pg` (como o
+pg-mem).
+
+| Opção                | Padrão   | O que faz                                                                 |
+| -------------------- | -------- | ------------------------------------------------------------------------- |
+| `bella`              | a global | Instância, ou função chamada a cada consulta (`undefined` = sem span)     |
+| `captureStatement`   | `true`   | Guarda o SQL em `db.statement`                                            |
+| `maxStatementLength` | `500`    | Corta o SQL maior que isso                                                |
+| `name` (`pgPlugin`)  | `"pg"`   | Nome do plugin; mude para instrumentar mais de um pool na mesma instância |
+
+Os valores dos parâmetros (`$1`, `$2`...) nunca são guardados, e o span passa pelos processors: com
+`redact()`, CPFs e tokens escritos no SQL são mascarados. O `pg` (8) é uma dependência opcional: só é
+preciso para este subpath.
+
 ## Processors
 
 Rodam em ordem antes dos exporters. Se um processor lançar erro, o evento é descartado.

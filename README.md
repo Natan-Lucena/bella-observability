@@ -105,6 +105,7 @@ flowchart TB
     subgraph core["@bella-observability/core"]
         main["core<br/><i>logs, métricas, traces, exporters</i>"]
         express["core/express<br/><i>adapter Express (subpath)</i>"]
+        pgsub["core/pg<br/><i>plugin Postgres (subpath)</i>"]
     end
 
     vapi["apps/viewer-api"]
@@ -114,9 +115,12 @@ flowchart TB
 
     main -- "só tipos" --> protocol
     express --> main
+    pgsub --> main
     vapi -- "valida /v1/ingest" --> protocol
+    vapi --> pgsub
     vweb -- "chama" --> vapi
     ex1 --> express
+    ex1 --> pgsub
     ex2 --> main
 ```
 
@@ -124,7 +128,8 @@ O `protocol` é o **contrato** entre quem envia (a lib) e quem recebe (o Viewer)
 schemas Zod: o back valida o payload com o mesmo schema que define os tipos usados pela lib.
 
 O adapter Express é um **subpath** do `core` (`import { bellaMiddleware } from "@bella-observability/core/express"`),
-e o `express` é uma _peer dependency_ opcional: quem não usa Express não o instala.
+e o `express` é uma _peer dependency_ opcional: quem não usa Express não o instala. A instrumentação do
+Postgres segue o mesmo modelo: `@bella-observability/core/pg`, com o `pg` como _peer dependency_ opcional.
 
 ## 3. Pipeline interno da lib
 
@@ -228,7 +233,7 @@ classDiagram
 | Chain of Responsibility | Processors em cadeia; qualquer um pode descartar o evento                    |
 | Template Method         | `BaseExporter` cuida de batching e retry; a subclasse implementa só `send()` |
 | Decorator               | `@Traced`, `@Timed`, `@Counted`                                              |
-| Adapter                 | Middleware Express                                                           |
+| Adapter                 | Middleware Express; `instrumentPg` envolve o `query` do `pg`                 |
 | Injeção de dependência  | Relógio, gerador de IDs e `fetch` injetáveis                                 |
 
 ## 5. Fluxo de ingestão
@@ -398,7 +403,7 @@ com a lib e aparece no painel como o serviço `bella-viewer-api`
 ```
 packages/
   protocol/      # contrato de dados lib ↔ Viewer (@bella-observability/protocol)
-  core/          # a biblioteca (@bella-observability/core), com o subpath core/express
+  core/          # a biblioteca (@bella-observability/core), com os subpaths core/express e core/pg
 apps/
   viewer-api/    # API do Bella Viewer (Express + Drizzle + Postgres)
   viewer-web/    # front do Bella Viewer (React + Vite, estilo Apple)

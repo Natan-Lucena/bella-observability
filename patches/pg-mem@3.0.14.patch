@@ -1,0 +1,14 @@
+diff --git a/index.js b/index.js
+index 15cbc923ac5e880e58cbbd6d274bdbfa24b93dca..5c26a5fa0266ed225ea9dfdad695d10e9102565b 100644
+--- a/index.js
++++ b/index.js
+@@ -15826,7 +15826,8 @@ function registerNumericOperators(schema) {
+     for (const [left, right, returns] of numberPairs()) {
+         schema.registerOperator({
+             operator: '-',
+-            commutative: true,
++            // a - b != b - a: com "commutative: true", o espelho (b, a) sobrescrevia o par correto
++            commutative: false,
+             left,
+             right,
+             returns,

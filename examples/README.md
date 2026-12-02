@@ -3,10 +3,10 @@
 Dois serviços diferentes usando a mesma `@bella-observability/core`. É a demonstração de reuso pedida no
 trabalho (seções 2.e e 3.c do enunciado).
 
-| Exemplo                      | Contexto                   | O que mostra                                                                                                                                                        |
-| ---------------------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`express-api`](express-api) | API web (Express)          | Middleware (`core/express`), decorators `@Traced`/`@Timed`/`@Counted`, `bella.trace` para as consultas ao "banco", `redact()` no login, erro 500 registrado no span |
-| [`worker-cli`](worker-cli)   | Script de linha de comando | API funcional, `instrumentFetch` propagando o trace para a API, métricas de fila, `shutdown()` no fim                                                               |
+| Exemplo                      | Contexto                   | O que mostra                                                                                                                                                                                                         |
+| ---------------------------- | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`express-api`](express-api) | API web (Express)          | Middleware (`core/express`), decorators `@Traced`/`@Timed`/`@Counted`, plugin `pgPlugin` (`core/pg`) com um span por consulta SQL (Postgres em memória com pg-mem), `redact()` no login, erro 500 registrado no span |
+| [`worker-cli`](worker-cli)   | Script de linha de comando | API funcional, `instrumentFetch` propagando o trace para a API, métricas de fila, `shutdown()` no fim                                                                                                                |
 
 ## Rodando tudo de uma vez
 
@@ -20,12 +20,13 @@ O script entra no Viewer com um usuário de demo, gera uma API key para cada ser
 `loja-demo`, sobe a `express-api`, roda o `worker-cli` contra ela e imprime o trace que atravessou os dois:
 
 ```
-loja-worker  processar-job                         60ms ok
-loja-worker    POST localhost:4000/pedidos         60ms ok
-loja-api         POST /pedidos                     57ms ok
-loja-api           PedidoService.criar             57ms ok
-loja-api             db.select                     25ms ok
-loja-api             db.update                     30ms ok
+loja-worker  processar-job                          9ms ok
+loja-worker    POST localhost:4000/pedidos          8ms ok
+loja-api         POST /pedidos                      5ms ok
+loja-api           PedidoService.criar              4ms ok
+loja-api             SELECT produtos                1ms ok
+loja-api             UPDATE produtos                1ms ok
+loja-api             INSERT pedidos                 1ms ok
 ```
 
 ## Rodando cada um

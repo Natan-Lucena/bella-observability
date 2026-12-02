@@ -4,6 +4,7 @@
   "entryPoints": [
     "packages/core/src/index.ts",
     "packages/core/src/express.ts",
+    "packages/core/src/pg.ts",
     "packages/protocol/src/index.ts"
   ],
   "tsconfig": "tsconfig.json",

@@ -1,5 +1,7 @@
 import { Counted, getBella, Timed, Traced } from "@bella-observability/core";
 
+import { pool } from "./db.js";
+
 export interface Produto {
   id: number;
   nome: string;
@@ -10,42 +12,46 @@ export interface Produto {
 /** Erro de regra de negócio: vira HTTP 409 na rota. */
 export class EstoqueInsuficienteError extends Error {}
 
-const espera = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+interface ProdutoRow {
+  id: number;
+  nome: string;
+  preco: string | number;
+  estoque: number;
+}
 
-/** "Banco" em memória, com latência simulada. Cada operação vira um span `client`. */
+const paraProduto = (row: ProdutoRow): Produto => ({ ...row, preco: Number(row.preco) });
+
+/**
+ * Acesso ao Postgres. Nenhuma linha de observabilidade aqui: o `pgPlugin` (registrado no
+ * `index.ts`) cria um span `client` por consulta, com o SQL, dentro do span da requisição.
+ */
 class Repositorio {
-  private readonly produtos: Produto[] = [
-    { id: 1, nome: "Ração da Bella", preco: 89.9, estoque: 50 },
-    { id: 2, nome: "Coleira de dálmata", preco: 39.9, estoque: 5 },
-    { id: 3, nome: "Bolinha", preco: 12.5, estoque: 0 },
-  ];
-  private proximoPedido = 1;
-
-  private consulta<T>(operacao: string, fn: () => T): Promise<T> {
-    // API funcional: um span por "query", com o tipo e a operação como atributos.
-    return getBella()!.trace(
-      `db.${operacao}`,
-      { kind: "client", attributes: { "db.system": "memoria", "db.operation": operacao } },
-      async () => {
-        await espera(5 + Math.random() * 20);
-        return fn();
-      },
+  async listar(): Promise<Produto[]> {
+    const { rows } = await pool.query<ProdutoRow>(
+      "SELECT id, nome, preco, estoque FROM produtos ORDER BY id",
     );
+    return rows.map(paraProduto);
   }
 
-  listar() {
-    return this.consulta("select", () => this.produtos);
+  async buscar(id: number): Promise<Produto | undefined> {
+    const { rows } = await pool.query<ProdutoRow>(
+      "SELECT id, nome, preco, estoque FROM produtos WHERE id = $1",
+      [id],
+    );
+    return rows[0] && paraProduto(rows[0]);
   }
 
-  buscar(id: number) {
-    return this.consulta("select", () => this.produtos.find((p) => p.id === id));
-  }
-
-  reservar(produto: Produto, quantidade: number) {
-    return this.consulta("update", () => {
-      produto.estoque -= quantidade;
-      return { id: this.proximoPedido++, produtoId: produto.id, quantidade };
-    });
+  async reservar(produto: Produto, quantidade: number) {
+    const estoque = await pool.query<{ estoque: number }>(
+      "UPDATE produtos SET estoque = estoque - $1 WHERE id = $2 RETURNING estoque",
+      [quantidade, produto.id],
+    );
+    produto.estoque = estoque.rows[0]!.estoque;
+    const pedido = await pool.query<{ id: number }>(
+      "INSERT INTO pedidos (produto_id, quantidade) VALUES ($1, $2) RETURNING id",
+      [produto.id, quantidade],
+    );
+    return { id: pedido.rows[0]!.id, produtoId: produto.id, quantidade };
   }
 }
 
