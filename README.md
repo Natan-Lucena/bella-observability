@@ -7,7 +7,7 @@
 _Conheça a Bella: farejando tudo o que acontece na sua aplicação._
 
 Biblioteca de observabilidade para TypeScript (logs, métricas e traces) com um painel próprio, o **Bella Viewer**.
-Trabalho 2 de Reuso de Software (QXD0068, UFC Quixadá).
+Trabalho 2 de Reuso de Software (QXD0068, UFC Quixadá). **Entregue em 02/12/2026.**
 
 [![CI](https://github.com/Natan-Lucena/bella-observability/actions/workflows/ci.yml/badge.svg)](https://github.com/Natan-Lucena/bella-observability/actions/workflows/ci.yml)
 [![npm core](https://img.shields.io/npm/v/@bella-observability/core?label=%40bella-observability%2Fcore)](https://www.npmjs.com/package/@bella-observability/core)
@@ -302,6 +302,7 @@ flowchart LR
     e --> f["App envia<br/>logs, traces e métricas"]
     f --> g["Visualiza no painel<br/>(logs, traces, métricas, mapa)"]
     g -. "rotacionar / revogar key" .-> d
+    c -. "convida membros<br/>(owner ou viewer)" .-> h["Colegas veem<br/>o mesmo projeto"]
 ```
 
 ## 7. Modelo de dados do Viewer

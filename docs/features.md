@@ -100,13 +100,15 @@ Requisitos do enunciado e como a lib atende:
 
 ### 2.4 Instrumentação
 
-| ID  | Feature                  | Descrição                                                                                                                             | Prioridade | Padrão de reuso       | Origem                      |
-| --- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- | ---------- | --------------------- | --------------------------- |
-| F20 | API funcional            | `bella.trace("nome", async (span) => …)`, `bella.time(...)`: funciona sem classes                                                     | **M**      | Higher-order function | `[decisão]`                 |
-| F21 | Decorators TS 5 (padrão) | `@Traced()`, `@Timed()`, `@Counted()` em métodos, sem `experimentalDecorators`                                                        | **M**      | Decorator             | `[decisão]`                 |
-| F22 | Adapter Express          | Subpath `@bella-observability/core/express`. Middleware: abre um span por request, loga latência e status, lê/gera `x-bella-trace-id` | **M**      | Adapter               | `[decisão]` (Q17, Q21)      |
-| F23 | Adapter `fetch`          | Mede chamadas HTTP de saída e propaga o `traceId`                                                                                     | **C**      | Adapter, Proxy        | `[proposta]`                |
-| F24 | Adapter Fastify / NestJS | —                                                                                                                                     | ✗          | —                     | `[decisão]` (não escolhido) |
+| ID  | Feature                    | Descrição                                                                                                                             | Prioridade | Padrão de reuso       | Origem                   |
+| --- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ---------- | --------------------- | ------------------------ |
+| F20 | API funcional              | `bella.trace("nome", async (span) => …)`, `bella.time(...)`: funciona sem classes                                                     | **M**      | Higher-order function | `[decisão]`              |
+| F21 | Decorators TS 5 (padrão)   | `@Traced()`, `@Timed()`, `@Counted()` em métodos, sem `experimentalDecorators`                                                        | **M**      | Decorator             | `[decisão]`              |
+| F22 | Adapter Express            | Subpath `@bella-observability/core/express`. Middleware: abre um span por request, loga latência e status, lê/gera `x-bella-trace-id` | **M**      | Adapter               | `[decisão]` (Q17, Q21)   |
+| F23 | Adapter `fetch`            | Mede chamadas HTTP de saída e propaga o `traceId`                                                                                     | **C**      | Adapter, Proxy        | `[proposta]`             |
+| F24 | Adapters Fastify e Hono    | Subpaths `core/fastify` (plugin) e `core/hono` (middleware), sobre o mesmo núcleo HTTP do Express: mesmo span, métrica e log          | **C**      | Adapter               | `[decisão]` (M09, 02/12) |
+| F30 | Instrumentação do Postgres | Subpath `core/pg`: `instrumentPg(pool)` ou `bella.use(pgPlugin(pool))`; um span `client` por consulta, com `db.system` e o SQL        | **C**      | Plugin, Proxy         | `[decisão]` (M06, 02/12) |
+| F31 | Normalização de rotas      | `normalizeRoute` nos adapters HTTP: IDs numéricos e UUIDs viram `:id`; pode ser desligada ou trocada por uma função                   | **C**      | Strategy              | `[decisão]` (M04, 02/12) |
 
 ### 2.5 Configuração e plugins
 
@@ -138,7 +140,7 @@ Viewer mostra os logs, traces e métricas que chegarem. `[decisão]`
 | ID  | Feature                                   | Descrição                                                                                                                          | Prioridade | Origem                                         |
 | --- | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ---------- | ---------------------------------------------- |
 | V01 | `POST /ingest`                            | Recebe lotes de logs, spans e métricas; autentica pela API key no header `Authorization: Bearer <key>`                             | **M**      | `[decisão]`                                    |
-| V02 | Armazenamento em Postgres via **Drizzle** | Tabelas `users`, `projects`, `api_keys`, `logs`, `spans`, `metrics`; migrations com `drizzle-kit`                                  | **M**      | `[decisão]` (Q12)                              |
+| V02 | Armazenamento em Postgres via **Drizzle** | Tabelas `users`, `projects`, `project_members`, `api_keys`, `logs`, `spans`, `metrics`; migrations com `drizzle-kit`               | **M**      | `[decisão]` (Q12)                              |
 | V03 | Lista de logs                             | Por projeto; filtros por nível e busca por texto                                                                                   | **M**      | `[decisão]`                                    |
 | V04 | Lista de traces                           | Por projeto; duração, status, quantidade de spans                                                                                  | **M**      | `[decisão]`                                    |
 | V05 | Detalhe do trace                          | Waterfall dos spans (pai/filho) + logs com o mesmo `traceId`                                                                       | **S**      | `[proposta]`                                   |
@@ -150,8 +152,10 @@ Viewer mostra os logs, traces e métricas que chegarem. `[decisão]`
 | V11 | Rejeitar key inválida                     | `401` em `/ingest`; a lib loga o aviso **uma vez** e não derruba a app                                                             | **M**      | `[decisão]`                                    |
 | V12 | Cadastro                                  | O usuário cria a conta com e-mail e senha; a senha é salva com hash **scrypt**                                                     | **M**      | `[decisão]` (Q11, Q24)                         |
 | V13 | Login / logout                            | **JWT stateless** guardado em `localStorage` e enviado em `Authorization`; logout apaga o token; rotas do painel exigem JWT válido | **M**      | `[decisão]` (Q11, Q23, Q27)                    |
-| V14 | Projetos por usuário                      | Cada usuário vê e gerencia só os próprios projetos e keys                                                                          | **M**      | `[decisão]` (Q11)                              |
+| V14 | Projetos por usuário                      | Cada usuário vê só os projetos de que é membro (ver V17)                                                                           | **M**      | `[decisão]` (Q11)                              |
 | V15 | Limpeza por retenção                      | Job diário (Vercel Cron) apaga eventos com mais de **30 dias**                                                                     | **S**      | `[decisão]` (Q13)                              |
+| V16 | Mapa de serviços                          | Grafo de quem chama quem, montado a partir dos spans (pai e filho em serviços diferentes) e dos spans de banco (`db.system`)       | **C**      | `[decisão]` (M13, 02/12)                       |
+| V17 | Projetos compartilhados                   | Membros com papel `owner` (gerencia) ou `viewer` (só lê), convite pelo e-mail de quem já tem conta                                 | **C**      | `[decisão]` (M14, 02/12)                       |
 
 ### 3.2 Consequências técnicas das decisões
 
@@ -169,10 +173,12 @@ Viewer mostra os logs, traces e métricas que chegarem. `[decisão]`
 
 ## 4. Exemplos de reuso
 
-| ID  | App                    | O que mostra                                                                          | Origem      |
-| --- | ---------------------- | ------------------------------------------------------------------------------------- | ----------- |
-| E01 | `examples/express-api` | Middleware, decorators nos services, traces por request, `redact()` em dados de login | `[decisão]` |
-| E02 | `examples/worker-cli`  | Lib fora de um framework web: API funcional, métricas de jobs, `shutdown()` no fim    | `[decisão]` |
+| ID  | App                    | O que mostra                                                                          | Origem            |
+| --- | ---------------------- | ------------------------------------------------------------------------------------- | ----------------- |
+| E01 | `examples/express-api` | Middleware, decorators nos services, traces por request, `redact()` em dados de login | `[decisão]`       |
+| E02 | `examples/worker-cli`  | Lib fora de um framework web: API funcional, métricas de jobs, `shutdown()` no fim    | `[decisão]`       |
+| E03 | `examples/fastify-api` | Adapter Fastify: agenda de banho e tosa, mesmo formato de span e métrica do Express   | `[decisão]` (M09) |
+| E04 | `examples/hono-api`    | Adapter Hono: avaliações de produtos, `bellaMiddleware` do `core/hono`                | `[decisão]` (M09) |
 
 ---
 
@@ -196,6 +202,10 @@ Viewer mostra os logs, traces e métricas que chegarem. `[decisão]`
 
 > **Meta da dupla `[decisão]`: entregar tudo, incluindo os itens S.** O MVP acima é só a ordem de
 > construção: primeiro o que é obrigatório, depois o resto.
+>
+> **Escopo final (02/12/2026): entregue.** Todos os itens M, S e C deste documento foram implementados; os
+> marcados com ✗ ou na seção 2.6 ficaram fora por decisão. Itens C acrescentados depois do deploy: F24, F30,
+> F31, V16 e V17.
 
 ---
 
@@ -263,6 +273,7 @@ Viewer mostra os logs, traces e métricas que chegarem. `[decisão]`
 | 2026-11-30 | Q31: propagação com **dois headers**, `x-bella-trace-id` e `x-bella-parent-span-id` |
 | 2026-11-30 | Q32: JWT expira em **7 dias** |
 | 2026-12-01 | A **Viewer API é observada pela própria lib** (dogfooding), ligada por `BELLA_API_KEY` + `BELLA_ENDPOINT`; os lotes que ela envia ao próprio `/v1/ingest` rodam silenciados (sem laço) e, na Vercel, o envio vai para o `waitUntil` |
+| 2026-12-02 | **Escopo final entregue.** Lib `core` 0.3.0 e `protocol` 0.1.0 no npm; Viewer em produção com mapa de serviços e projetos compartilhados |
 | 2026-12-02 | Versões: `core` **0.2.0** (normalização de rotas e `core/pg`) e **0.3.0** (adapters Fastify e Hono), publicadas pelo workflow de release |
 | 2026-12-01 | Q33 resolvida: org `bella-observability` criada no npm; `core` e `protocol` publicadas em **0.1.0** pelo workflow de release, `core` **0.1.1** com a correção de rotas do Express |
 | 2026-12-01 | Deploy: **um projeto só na Vercel** (front estático + API serverless, mesmo domínio) e banco no Neon; produção em https://bella-observability.vercel.app |

@@ -12,6 +12,8 @@ Guia para quem (humano ou agente) trabalhar neste repositório.
 - **Mascote:** Bella, uma dálmata 🐾.
 - **Escopo:** a dupla decidiu entregar **tudo** que está em `docs/features.md`, incluindo os itens "S".
   Não sugerir cortes de escopo.
+- **Situação:** projeto **entregue** em 02/12/2026, com o escopo final de `docs/features.md`. Mudanças
+  daqui em diante são manutenção.
 
 ## Fontes de verdade
 
@@ -56,7 +58,12 @@ arquitetura, atualize também o diagrama correspondente no README.
   (`api/index.js` importa a API empacotada pelo tsup). Produção: https://bella-observability.vercel.app.
 - A própria API é observada pela lib quando `BELLA_API_KEY` e `BELLA_ENDPOINT` existem
   (`apps/viewer-api/src/observability.ts`).
-- Banco **Postgres no Neon**, acessado com **Drizzle** (migrations via `drizzle-kit`).
+- Banco **Postgres no Neon**, acessado com **Drizzle** (migrations via `drizzle-kit`). Migration que remove
+  ou renomeia coluna usada em produção vai em **duas etapas** (expand/contract): primeiro acrescenta e copia,
+  depois do deploy apaga. Ver `docs/deploy.md`.
+- Projetos têm **membros** (`project_members`): `owner` gerencia, `viewer` só lê. Rotas de consulta usam
+  `memberProjectId`; as que alteram, `projectAccess(..., "owner")`.
+- Telas: painel, logs, traces (cascata), métricas, **mapa de serviços** e configurações (keys e membros).
 - Serverless implica: sem SSE/WebSocket (usar polling), corpo de requisição ≤ ~4,5 MB (lote máximo de
   4 MB em `MAX_BATCH_BYTES`), e conexão pela URL _pooled_ do Neon (`node-postgres`, pool pequeno por instância).
 - Duas autenticações: **JWT stateless** em `localStorage`, válido por 7 dias (usuário no painel) e **API key** (lib no
@@ -115,14 +122,14 @@ Checklist do que o projeto deve ter documentado até a entrega. Marque conforme 
 - [x] **Exemplos de integração** em `examples/`, cada um com o próprio README `[enunciado 1.b.iii]`
 - [x] **Testes automatizados** e como rodá-los `[enunciado 1.b.iii]`
 - [x] **Distribuição**: como instalar os pacotes (`pnpm add @bella-observability/core`) `[enunciado 1.b.iii]`
-- [ ] **Relatório técnico em PDF (mínimo 6 páginas)** `[enunciado 2]`, com as seções:
-  - [ ] a. Introdução (abordagem escolhida: biblioteca)
-  - [ ] b. Descrição da solução
-  - [ ] c. Arquitetura e tecnologias
-  - [ ] d. Padrões de reuso aplicados
-  - [ ] e. Demonstração da reutilização (Express + Worker no mesmo Viewer)
-  - [ ] f. Conclusão (lições aprendidas e benefícios)
-- [ ] **Apresentação** (10 min): demo, justificativa da arquitetura, reuso em outro sistema `[enunciado 3]`
+- [x] **Relatório técnico em PDF (mínimo 6 páginas)** `[enunciado 2]`, com as seções:
+  - [x] a. Introdução (abordagem escolhida: biblioteca)
+  - [x] b. Descrição da solução
+  - [x] c. Arquitetura e tecnologias
+  - [x] d. Padrões de reuso aplicados
+  - [x] e. Demonstração da reutilização (Express + Worker no mesmo Viewer)
+  - [x] f. Conclusão (lições aprendidas e benefícios)
+- [x] **Apresentação** (10 min): demo, justificativa da arquitetura, reuso em outro sistema `[enunciado 3]`
 
 ### Documentação técnica
 
