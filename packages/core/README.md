@@ -162,6 +162,33 @@ app.use(bellaErrorHandler()); // registra a exceção no span e repassa o erro
 
 O `express` (4 ou 5) é uma dependência opcional: só é preciso para este subpath.
 
+Opções do `bellaMiddleware`:
+
+| Opção            | Padrão        | O que faz                                                          |
+| ---------------- | ------------- | ------------------------------------------------------------------ |
+| `bella`          | a global      | Instância a usar                                                   |
+| `ignorePaths`    | `["/health"]` | Caminhos sem span                                                  |
+| `logRequests`    | `true`        | Um log por requisição                                              |
+| `normalizeRoute` | `true`        | Troca IDs da rota por `:id`; `false` desliga, uma função substitui |
+
+A rota vai para o nome do span, para o atributo `http.route` e para a métrica `http_server_duration_ms`.
+Quando um `Router` é montado num caminho com parâmetro, o Express só entrega o valor dele: sem a
+normalização, `GET /lojas/7/pedidos/:id` e `GET /lojas/8/pedidos/:id` seriam rotas diferentes. Com ela
+(padrão), segmentos só com dígitos ou com um UUID viram `:id`:
+
+```ts
+import { bellaMiddleware, normalizeRoute } from "@bella-observability/core/express";
+
+app.use("/lojas/:lojaId", pedidosRouter); // GET /lojas/7/pedidos/42 → "GET /lojas/:id/pedidos/:id"
+
+// Regra própria, reaproveitando a padrão (ex.: slugs de loja):
+app.use(
+  bellaMiddleware({
+    normalizeRoute: (route) => normalizeRoute(route).replace(/^\/lojas\/[^/]+/, "/lojas/:loja"),
+  }),
+);
+```
+
 ## Processors
 
 Rodam em ordem antes dos exporters. Se um processor lançar erro, o evento é descartado.

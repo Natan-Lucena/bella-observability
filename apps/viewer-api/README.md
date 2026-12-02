@@ -54,8 +54,8 @@ Cuidados:
   rodam silenciados, sem span nem métrica. Senão cada envio geraria outro.
 - **Serverless:** a função congela depois da resposta, então o envio vai para o `waitUntil` da Vercel, sem
   atrasar a resposta ([`src/vercel.ts`](src/vercel.ts)).
-- **Rotas sem IDs:** um processor próprio (`normalizeIds`) troca os UUIDs por `:id`, para
-  `/api/projects/:id/summary` ser uma rota só nos gráficos.
+- **Rotas sem IDs:** a normalização padrão do `bellaMiddleware` (`normalizeRoute`) troca os UUIDs por
+  `:id`, para `/api/projects/:id/summary` ser uma rota só nos gráficos.
 - Sem as duas variáveis (testes, dev local), nada é instrumentado.
 
 ## Rotas
