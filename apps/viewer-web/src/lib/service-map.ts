@@ -1,7 +1,7 @@
 import type { ServiceMapEdge, ServiceMapNode } from "../api/types";
 
 /** Tamanho de um nó e espaço entre colunas e linhas do mapa, em unidades do SVG. */
-export const NODE_W = 184;
+export const NODE_W = 212;
 export const NODE_H = 64;
 const COL_GAP = 96;
 const ROW_GAP = 28;
@@ -60,6 +60,7 @@ export function layoutServiceMap(nodes: ServiceMapNode[], edges: ServiceMapEdge[
 
   const columns: ServiceMapNode[][] = [];
   for (const node of nodes) (columns[column.get(node.id)!] ??= []).push(node);
+  orderColumns(columns, out);
   const rows = Math.max(1, ...columns.map((c) => c?.length ?? 0));
   const height = PAD * 2 + rows * NODE_H + (rows - 1) * ROW_GAP;
 
@@ -76,6 +77,46 @@ export function layoutServiceMap(nodes: ServiceMapNode[], edges: ServiceMapEdge[
   });
   const width = PAD * 2 + columns.length * NODE_W + Math.max(0, columns.length - 1) * COL_GAP;
   return { nodes: placed, width: Math.max(width, NODE_W + PAD * 2), height };
+}
+
+/**
+ * Ordena os nós dentro de cada coluna pela posição média dos vizinhos (heurística do baricentro), em
+ * algumas passadas alternando a direção. Diminui os cruzamentos sem precisar de biblioteca de grafos.
+ */
+function orderColumns(columns: (ServiceMapNode[] | undefined)[], out: Map<string, string[]>) {
+  const neighbors = new Map<string, string[]>();
+  for (const [source, targets] of out) {
+    for (const target of targets) {
+      neighbors.set(source, [...(neighbors.get(source) ?? []), target]);
+      neighbors.set(target, [...(neighbors.get(target) ?? []), source]);
+    }
+  }
+  // Posição relativa (0 a 1) de cada nó na sua coluna.
+  const position = new Map<string, number>();
+  const measure = () => {
+    for (const list of columns) {
+      list?.forEach((node, i) => position.set(node.id, (i + 0.5) / list.length));
+    }
+  };
+  measure();
+  for (let pass = 0; pass < 8; pass++) {
+    const indexes = pass % 2 === 0 ? columns.keys() : [...columns.keys()].reverse();
+    for (const col of indexes) {
+      const list = columns[col];
+      if (!list || list.length < 2) continue;
+      const weight = new Map(
+        list.map((node) => {
+          const near = neighbors.get(node.id) ?? [];
+          const mean = near.length
+            ? near.reduce((sum, id) => sum + position.get(id)!, 0) / near.length
+            : position.get(node.id)!;
+          return [node.id, mean];
+        }),
+      );
+      list.sort((a, b) => weight.get(a.id)! - weight.get(b.id)! || a.name.localeCompare(b.name));
+      measure();
+    }
+  }
 }
 
 /** Curva da aresta: da borda direita de quem chama até a borda esquerda de quem é chamado. */
@@ -97,3 +138,13 @@ export function edgePath(from: PlacedNode, to: PlacedNode): string {
 export function errorRate(errors: number, total: number): string {
   return total > 0 ? `${Math.round((errors / total) * 100)}%` : "0%";
 }
+
+/** Saúde da ligação pela taxa de erro: abaixo de 1% fica neutra; de 1% a 5%, atenção; 5% ou mais, erro. */
+export type EdgeHealth = "ok" | "warn" | "error";
+export function edgeHealth(errors: number, calls: number): EdgeHealth {
+  const rate = calls > 0 ? errors / calls : 0;
+  return rate >= 0.05 ? "error" : rate >= 0.01 ? "warn" : "ok";
+}
+
+/** Acima disso, os rótulos das arestas só aparecem ao destacar um nó ou uma ligação. */
+export const MAX_EDGE_LABELS = 12;

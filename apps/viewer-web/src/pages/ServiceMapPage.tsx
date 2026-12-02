@@ -1,3 +1,4 @@
+import { useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 
 import { useServiceMap } from "../api/hooks";
@@ -12,9 +13,12 @@ import {
   PERIODS,
 } from "../lib/format";
 import {
+  type EdgeHealth,
+  edgeHealth,
   edgePath,
   errorRate,
   layoutServiceMap,
+  MAX_EDGE_LABELS,
   NODE_H,
   NODE_W,
   type PlacedNode,
@@ -128,6 +132,18 @@ export function ServiceMapPage() {
   );
 }
 
+const HEALTH_COLOR: Record<EdgeHealth, string> = {
+  ok: "var(--text3)",
+  warn: "var(--orange)",
+  error: "var(--red)",
+};
+const HEALTH_TEXT: Record<EdgeHealth, string> = {
+  ok: "var(--text2)",
+  warn: "var(--orange-t)",
+  error: "var(--red-t)",
+};
+const edgeKey = (edge: ServiceMapEdge) => `${edge.source}>${edge.target}`;
+
 function MapGraph({
   nodes,
   edges,
@@ -140,122 +156,201 @@ function MapGraph({
   projectId: string;
 }) {
   const navigate = useNavigate();
-  const layout = layoutServiceMap(nodes, edges);
+  // Nó ou ligação em destaque (mouse ou foco do teclado): o resto fica apagado.
+  const [focus, setFocus] = useState<{ node: string } | { edge: string } | null>(null);
+  const layout = useMemo(() => layoutServiceMap(nodes, edges), [nodes, edges]);
   const byId = new Map(layout.nodes.map((n) => [n.id, n]));
   const maxCalls = Math.max(1, ...edges.map((e) => e.calls));
 
+  const related = (edge: ServiceMapEdge) =>
+    focus === null
+      ? false
+      : "node" in focus
+        ? edge.source === focus.node || edge.target === focus.node
+        : edgeKey(edge) === focus.edge;
+  const lit = new Set(edges.filter(related).flatMap((e) => [e.source, e.target]));
+  if (focus && "node" in focus) lit.add(focus.node);
+  // As ligações em destaque são desenhadas por último, por cima das outras.
+  const ordered = [...edges].sort((a, b) => Number(related(a)) - Number(related(b)));
+  const showAllLabels = edges.length <= MAX_EDGE_LABELS;
+
   return (
-    <svg
-      role="img"
-      aria-label={`Mapa com ${nodes.length} nós e ${edges.length} ligações`}
-      viewBox={`0 0 ${layout.width} ${layout.height}`}
-      width={layout.width}
-      style={{ display: "block", maxWidth: "100%", height: "auto", margin: "0 auto" }}
-    >
-      <defs>
-        {(["ok", "error"] as const).map((kind) => (
-          <marker
-            key={kind}
-            id={`map-arrow-${kind}`}
-            viewBox="0 0 10 10"
-            refX="9"
-            refY="5"
-            markerWidth="5"
-            markerHeight="5"
-            orient="auto"
-          >
-            <path d="M0 0L10 5L0 10z" fill={kind === "ok" ? "var(--text3)" : "var(--red)"} />
-          </marker>
-        ))}
-      </defs>
+    <div>
+      <svg
+        role="img"
+        aria-label={`Mapa com ${nodes.length} nós e ${edges.length} ligações`}
+        viewBox={`0 0 ${layout.width} ${layout.height}`}
+        width={layout.width}
+        style={{ display: "block", maxWidth: "100%", height: "auto", margin: "0 auto" }}
+        onMouseLeave={() => setFocus(null)}
+      >
+        <defs>
+          {(Object.keys(HEALTH_COLOR) as EdgeHealth[]).map((health) => (
+            <marker
+              key={health}
+              id={`map-arrow-${health}`}
+              viewBox="0 0 10 10"
+              refX="9"
+              refY="5"
+              markerUnits="userSpaceOnUse"
+              markerWidth="9"
+              markerHeight="9"
+              orient="auto"
+            >
+              <path d="M0 0L10 5L0 10z" fill={HEALTH_COLOR[health]} />
+            </marker>
+          ))}
+        </defs>
 
-      {edges.map((edge) => {
-        const from = byId.get(edge.source);
-        const to = byId.get(edge.target);
-        if (!from || !to) return null;
-        const d = edgePath(from, to);
-        const color = edge.errors > 0 ? "var(--red)" : "var(--text3)";
-        return (
-          <g key={`${edge.source}>${edge.target}`}>
-            <title>
-              {`${from.name} → ${to.name}: ${formatNumber(edge.calls)} chamadas, ${formatNumber(edge.errors)} com erro, média ${formatMs(edge.avgMs)} ms, p95 ${formatMs(edge.p95Ms)} ms`}
-            </title>
-            <path
-              d={d}
-              fill="none"
-              stroke={color}
-              strokeOpacity={0.75}
-              strokeWidth={1.5 + (edge.calls / maxCalls) * 4}
-              strokeLinecap="round"
-              markerEnd={`url(#map-arrow-${edge.errors > 0 ? "error" : "ok"})`}
-            />
-            <EdgeLabel from={from} to={to} edge={edge} />
-          </g>
-        );
-      })}
-
-      {layout.nodes.map((node) => {
-        const isService = node.kind === "service";
-        const accent = isService ? serviceColor(node.name) : "var(--purple)";
-        const open = isService
-          ? () =>
-              void navigate(
-                `/projects/${projectId}/traces?service=${encodeURIComponent(node.name)}&period=${period}`,
-              )
-          : undefined;
-        return (
-          <g
-            key={node.id}
-            transform={`translate(${node.x} ${node.y})`}
-            style={open ? { cursor: "pointer" } : undefined}
-            onClick={open}
-            onKeyDown={open ? (event) => (event.key === "Enter" ? open() : undefined) : undefined}
-            tabIndex={open ? 0 : undefined}
-            role={open ? "link" : undefined}
-            aria-label={open ? `Traces de ${node.name}` : undefined}
-          >
-            <rect
-              width={NODE_W}
-              height={NODE_H}
-              rx={16}
-              fill="var(--card2)"
-              stroke="var(--line2)"
-            />
-            <rect x={0} y={14} width={4} height={NODE_H - 28} rx={2} fill={accent} />
-            <text x={16} y={26} fill="var(--text)" fontSize={13.5} fontWeight={600}>
-              {node.name.length > 20 ? `${node.name.slice(0, 19)}…` : node.name}
-            </text>
-            <text x={16} y={46} fill="var(--text3)" fontSize={11.5}>
-              {isService ? "" : "banco · "}
-              {formatNumber(node.requests)} {isService ? "req." : "consultas"}
-              {node.errors > 0 && (
-                <tspan fill="var(--red-t)"> · {formatNumber(node.errors)} erros</tspan>
+        {ordered.map((edge) => {
+          const from = byId.get(edge.source);
+          const to = byId.get(edge.target);
+          if (!from || !to) return null;
+          const d = edgePath(from, to);
+          const health = edgeHealth(edge.errors, edge.calls);
+          const on = related(edge);
+          const dim = focus !== null && !on;
+          return (
+            <g
+              key={edgeKey(edge)}
+              opacity={dim ? 0.12 : 1}
+              onMouseEnter={() => setFocus({ edge: edgeKey(edge) })}
+            >
+              <title>
+                {`${from.name} → ${to.name}: ${formatNumber(edge.calls)} chamadas, ${formatNumber(edge.errors)} com erro (${errorRate(edge.errors, edge.calls)}), média ${formatMs(edge.avgMs)} ms, p95 ${formatMs(edge.p95Ms)} ms`}
+              </title>
+              <path
+                d={d}
+                fill="none"
+                stroke={HEALTH_COLOR[health]}
+                strokeOpacity={on ? 1 : 0.6}
+                strokeWidth={1.25 + (edge.calls / maxCalls) * 3.5}
+                strokeLinecap="round"
+                markerEnd={`url(#map-arrow-${health})`}
+              />
+              {/* Área de toque mais larga que a linha. */}
+              <path d={d} fill="none" stroke="transparent" strokeWidth={12} />
+              {(on || (showAllLabels && focus === null)) && (
+                <EdgeLabel from={from} to={to} edge={edge} health={health} />
               )}
-              {node.avgMs !== null && node.requests > 0 && ` · ${formatMs(node.avgMs)} ms`}
-            </text>
-          </g>
-        );
-      })}
-    </svg>
+            </g>
+          );
+        })}
+
+        {layout.nodes.map((node) => {
+          const isService = node.kind === "service";
+          const accent = isService ? serviceColor(node.name) : "var(--purple)";
+          const open = isService
+            ? () =>
+                void navigate(
+                  `/projects/${projectId}/traces?service=${encodeURIComponent(node.name)}&period=${period}`,
+                )
+            : undefined;
+          const dim = focus !== null && !lit.has(node.id);
+          return (
+            <g
+              key={node.id}
+              transform={`translate(${node.x} ${node.y})`}
+              opacity={dim ? 0.35 : 1}
+              style={open ? { cursor: "pointer" } : undefined}
+              onClick={open}
+              onMouseEnter={() => setFocus({ node: node.id })}
+              onFocus={() => setFocus({ node: node.id })}
+              onBlur={() => setFocus(null)}
+              onKeyDown={open ? (event) => (event.key === "Enter" ? open() : undefined) : undefined}
+              tabIndex={open ? 0 : undefined}
+              role={open ? "link" : undefined}
+              aria-label={open ? `Traces de ${node.name}` : undefined}
+            >
+              <rect
+                width={NODE_W}
+                height={NODE_H}
+                rx={16}
+                fill="var(--card2)"
+                stroke={
+                  focus && "node" in focus && focus.node === node.id ? accent : "var(--line2)"
+                }
+              />
+              <rect x={0} y={14} width={4} height={NODE_H - 28} rx={2} fill={accent} />
+              <text x={16} y={26} fill="var(--text)" fontSize={13.5} fontWeight={600}>
+                {node.name.length > 22 ? `${node.name.slice(0, 21)}…` : node.name}
+              </text>
+              {!isService && (
+                <text x={NODE_W - 12} y={26} textAnchor="end" fill="var(--purple-t)" fontSize={11}>
+                  banco
+                </text>
+              )}
+              <text x={16} y={46} fill="var(--text3)" fontSize={11}>
+                {formatNumber(node.requests)} {isService ? "req." : "consultas"}
+                {node.errors > 0 && (
+                  <tspan fill="var(--red-t)"> · {formatNumber(node.errors)} erros</tspan>
+                )}
+                {node.avgMs !== null && node.requests > 0 && ` · ${formatMs(node.avgMs)} ms`}
+              </text>
+            </g>
+          );
+        })}
+      </svg>
+
+      <div
+        className="faint"
+        style={{ display: "flex", flexWrap: "wrap", gap: 16, fontSize: 12, padding: "12px 4px 0" }}
+      >
+        {(
+          [
+            ["ok", "Menos de 1% de erros"],
+            ["warn", "De 1% a 5%"],
+            ["error", "5% ou mais"],
+          ] as const
+        ).map(([health, label]) => (
+          <span key={health} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+            <span
+              style={{ width: 18, height: 3, borderRadius: 2, background: HEALTH_COLOR[health] }}
+            />
+            {label}
+          </span>
+        ))}
+        <span>Espessura = volume de chamadas</span>
+        <span>
+          {showAllLabels
+            ? "Passe o mouse num serviço para destacar as ligações dele"
+            : "Passe o mouse num serviço ou numa ligação para ver os números"}
+        </span>
+      </div>
+    </div>
   );
 }
 
 /** Chamadas e latência média no meio da aresta. */
-function EdgeLabel({ from, to, edge }: { from: PlacedNode; to: PlacedNode; edge: ServiceMapEdge }) {
+function EdgeLabel({
+  from,
+  to,
+  edge,
+  health,
+}: {
+  from: PlacedNode;
+  to: PlacedNode;
+  edge: ServiceMapEdge;
+  health: EdgeHealth;
+}) {
+  const back = to.x <= from.x;
   const x = (from.x + NODE_W + to.x) / 2;
-  const y = (from.y + to.y) / 2 + NODE_H / 2 - 8;
+  const y = back ? Math.max(from.y, to.y) + NODE_H + 10 : (from.y + to.y) / 2 + NODE_H / 2 - 6;
   return (
     <text
       x={x}
       y={y}
       textAnchor="middle"
       fontSize={11}
-      fill={edge.errors > 0 ? "var(--red-t)" : "var(--text2)"}
+      fontWeight={600}
+      fill={HEALTH_TEXT[health]}
       stroke="var(--card)"
       strokeWidth={4}
       paintOrder="stroke"
+      pointerEvents="none"
     >
       {formatNumber(edge.calls)}× · {formatMs(edge.avgMs)} ms
+      {edge.errors > 0 && ` · ${errorRate(edge.errors, edge.calls)} erro`}
     </text>
   );
 }

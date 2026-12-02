@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { ServiceMapEdge, ServiceMapNode } from "../api/types";
-import { edgePath, errorRate, layoutServiceMap } from "./service-map";
+import { edgeHealth, edgePath, errorRate, layoutServiceMap } from "./service-map";
 
 const node = (id: string, kind: ServiceMapNode["kind"] = "service"): ServiceMapNode => ({
   id,
@@ -50,6 +50,27 @@ describe("layoutServiceMap", () => {
     const [a, b] = nodes;
     expect(edgePath(a!, b!)).toMatch(/^M\d+ \d+ C/);
     expect(edgePath(b!, a!)).toContain(" C");
+  });
+});
+
+describe("ordem dentro da coluna", () => {
+  it("põe cada nó perto de quem o chama, desfazendo o cruzamento", () => {
+    // Na ordem de chegada, a → y e b → x se cruzam; ordenados, ficam paralelos.
+    const { nodes } = layoutServiceMap(
+      [node("a"), node("b"), node("x"), node("y")],
+      [edge("a", "y"), edge("b", "x")],
+    );
+    const y = Object.fromEntries(nodes.map((n) => [n.id, n.y]));
+    expect(Math.sign(y["a"]! - y["b"]!)).toBe(Math.sign(y["y"]! - y["x"]!));
+  });
+});
+
+describe("edgeHealth", () => {
+  it("só pinta a ligação a partir de 1% de erros", () => {
+    expect(edgeHealth(1, 400)).toBe("ok");
+    expect(edgeHealth(2, 100)).toBe("warn");
+    expect(edgeHealth(5, 100)).toBe("error");
+    expect(edgeHealth(0, 0)).toBe("ok");
   });
 });
 

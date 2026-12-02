@@ -1,5 +1,5 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -91,6 +91,13 @@ describe("Mapa de serviços", () => {
     expect(within(graph).getByText("postgresql")).toBeInTheDocument();
     expect(within(graph).getByRole("link", { name: "Traces de loja-worker" })).toBeInTheDocument();
     expect(screen.getByText(/2 serviços e 2 ligações/)).toBeInTheDocument();
+    // Mapa pequeno: os números ficam nas arestas; 3 de 40 chamadas com erro = 8%, "5% ou mais".
+    expect(within(graph).getByText(/40× · 31 ms · 8% erro/)).toBeInTheDocument();
+
+    // Destacar o banco apaga o worker, que não fala com ele.
+    fireEvent.mouseEnter(within(graph).getByText("postgresql"));
+    const worker = within(graph).getByRole("link", { name: "Traces de loja-worker" });
+    expect(worker).toHaveAttribute("opacity", "0.35");
 
     const rows = within(screen.getByRole("table")).getAllByRole("row");
     expect(rows[2]).toHaveTextContent("loja-worker");
