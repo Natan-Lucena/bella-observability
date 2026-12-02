@@ -1,5 +1,20 @@
 import { LOG_LEVELS } from "@bella-observability/protocol/constants";
-import { and, asc, desc, eq, gte, ilike, inArray, lt, lte, type SQL, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gte,
+  ilike,
+  inArray,
+  isNotNull,
+  lt,
+  lte,
+  ne,
+  type SQL,
+  sql,
+} from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { Router } from "express";
 import { z } from "zod";
 
@@ -341,6 +356,132 @@ export function queriesRouter(db: Db): Router {
       ...spanStats[0],
       logSeries,
       services,
+    });
+  });
+
+  /**
+   * Mapa de serviços (M13): quem chama quem no período (padrão 24h). Uma aresta entre serviços é um
+   * par pai → filho de spans de serviços diferentes; uma aresta para banco é um span `client` com
+   * `db.system`. A latência é a do span de quem chama (o tempo que ele esperou).
+   */
+  router.get("/service-map", async (req, res) => {
+    const projectId = await ownedProjectId(db, res, req.params);
+    const query = parseOr400(Window, req.query);
+    const to = query.to ?? new Date();
+    const from = query.from ?? new Date(to.getTime() - 24 * HOUR);
+    const inWindow = and(
+      eq(spans.projectId, projectId),
+      gte(spans.startTime, from),
+      lte(spans.startTime, to),
+    );
+    const toNumber = (value: unknown) => (value === null ? null : Number(value));
+
+    // Entradas de cada serviço: spans raiz ou `server` (requisições que ele recebeu).
+    const entry = sql`(${spans.parentSpanId} is null or ${spans.kind} = 'server')`;
+    const parent = alias(spans, "parent");
+    // Quem chama com um span `client` (fetch instrumentado) mede a espera; sem ele, vale o span de quem recebe.
+    const callerMs = sql`case when ${parent.kind} = 'client' then ${parent.durationMs} else ${spans.durationMs} end`;
+    const dbSystem = sql<string>`${spans.attributes}->>'db.system'`;
+
+    const [serviceRows, callRows, dbRows] = await Promise.all([
+      db
+        .select({
+          service: spans.service,
+          requests: sql<number>`count(*) filter (where ${entry})`.mapWith(Number),
+          errors:
+            sql<number>`count(*) filter (where ${entry} and ${spans.statusCode} = 'error')`.mapWith(
+              Number,
+            ),
+          avgMs: sql<number | null>`avg(${spans.durationMs}) filter (where ${entry})`.mapWith(
+            toNumber,
+          ),
+        })
+        .from(spans)
+        .where(inWindow)
+        .groupBy(spans.service),
+      db
+        .select({
+          source: parent.service,
+          target: spans.service,
+          calls: sql<number>`count(*)`.mapWith(Number),
+          errors:
+            sql<number>`count(*) filter (where ${spans.statusCode} = 'error' or ${parent.statusCode} = 'error')`.mapWith(
+              Number,
+            ),
+          avgMs: sql<number>`avg(${callerMs})`.mapWith(Number),
+          p95Ms: sql<number>`percentile_cont(0.95) within group (order by ${callerMs})`.mapWith(
+            Number,
+          ),
+        })
+        .from(spans)
+        .innerJoin(
+          parent,
+          and(
+            eq(parent.projectId, spans.projectId),
+            eq(parent.traceId, spans.traceId),
+            eq(parent.spanId, spans.parentSpanId),
+          ),
+        )
+        .where(and(inWindow, ne(parent.service, spans.service)))
+        .groupBy(parent.service, spans.service),
+      db
+        .select({
+          source: spans.service,
+          target: dbSystem,
+          calls: sql<number>`count(*)`.mapWith(Number),
+          errors: sql<number>`count(*) filter (where ${spans.statusCode} = 'error')`.mapWith(
+            Number,
+          ),
+          avgMs: sql<number>`avg(${spans.durationMs})`.mapWith(Number),
+          p95Ms:
+            sql<number>`percentile_cont(0.95) within group (order by ${spans.durationMs})`.mapWith(
+              Number,
+            ),
+        })
+        .from(spans)
+        .where(and(inWindow, eq(spans.kind, "client"), isNotNull(dbSystem)))
+        .groupBy(spans.service, dbSystem),
+    ]);
+
+    // Bancos têm id próprio (`db:postgresql`), para não colidir com um serviço de mesmo nome.
+    const databases = new Map<string, { requests: number; errors: number; totalMs: number }>();
+    for (const row of dbRows) {
+      const total = databases.get(row.target) ?? { requests: 0, errors: 0, totalMs: 0 };
+      databases.set(row.target, {
+        requests: total.requests + row.calls,
+        errors: total.errors + row.errors,
+        totalMs: total.totalMs + row.avgMs * row.calls,
+      });
+    }
+    const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
+
+    res.json({
+      from: iso(from),
+      to: iso(to),
+      nodes: [
+        ...serviceRows
+          .map(({ service, ...stats }) => ({
+            id: service,
+            name: service,
+            kind: "service",
+            ...stats,
+          }))
+          .sort(byName),
+        ...[...databases]
+          .map(([name, { requests, errors, totalMs }]) => ({
+            id: `db:${name}`,
+            name,
+            kind: "database",
+            requests,
+            errors,
+            avgMs: totalMs / requests,
+          }))
+          .sort(byName),
+      ],
+      edges: [
+        ...callRows.map((row) => ({ ...row, kind: "call" })),
+        ...dbRows.map((row) => ({ ...row, target: `db:${row.target}`, kind: "database" })),
+      ].sort((a, b) => b.calls - a.calls),
     });
   });
 

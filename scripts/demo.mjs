@@ -6,7 +6,7 @@
 //   1. entra no Viewer com um usuário de demo (cria se não existir)
 //   2. usa o projeto "loja-demo" e gera uma API key para cada serviço
 //   3. sobe a loja-api (exemplo Express) e roda o loja-worker (exemplo CLI) contra ela
-//   4. mostra o trace que atravessou os dois serviços
+//   4. mostra o trace que atravessou os dois serviços e o mapa de serviços (M13)
 //
 // Uso: pnpm demo   (VIEWER_URL=http://localhost:3333 por padrão)
 
@@ -139,4 +139,15 @@ if (crossing) {
 } else {
   console.log("Nenhum trace com mais de um serviço encontrado.");
   process.exitCode = 1;
+}
+
+// Mapa de serviços (tela "Mapa"): quem chama quem, com chamadas, erros e latência de quem chama.
+const map = await viewer(`/api/projects/${project.id}/service-map`, { token });
+const names = new Map(map.body.nodes.map((n) => [n.id, n.name]));
+console.log(`\nMapa de serviços (${VIEWER}/projects/${project.id}/map):`);
+for (const edge of map.body.edges) {
+  const link = `${edge.source} → ${names.get(edge.target)}`;
+  console.log(
+    `  ${link.padEnd(32)} ${String(edge.calls).padStart(4)} chamadas  ${edge.errors} com erro  média ${Math.round(edge.avgMs)}ms  p95 ${Math.round(edge.p95Ms)}ms`,
+  );
 }

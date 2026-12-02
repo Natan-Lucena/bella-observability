@@ -43,6 +43,14 @@ export const IconTraces = (p: IconProps) => (
     <path d="M3.5 5h12M7.5 10h9M10.5 15h7M10.5 20h10" />
   </Icon>
 );
+export const IconMap = (p: IconProps) => (
+  <Icon {...p} strokeWidth={1.7}>
+    <circle cx="5.5" cy="12" r="2.5" />
+    <circle cx="18.5" cy="5.5" r="2.5" />
+    <circle cx="18.5" cy="18.5" r="2.5" />
+    <path d="M8 12h3.5M11.5 12 16 6.8M11.5 12l4.5 5.2" />
+  </Icon>
+);
 export const IconBars = (p: IconProps) => (
   <Icon {...p} strokeWidth={1.7}>
     <rect x="4" y="12" width="4" height="8" rx="1.2" />

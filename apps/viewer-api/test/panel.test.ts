@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "../src/app.js";
 import type { Db } from "../src/db/client.js";
 import { logs } from "../src/db/schema.js";
-import { createTestDb, fullBatch, JWT_SECRET, TRACE_ID } from "./helpers.js";
+import { createTestDb, fullBatch, JWT_SECRET, RESOURCE, TRACE_ID } from "./helpers.js";
 
 const CRON_SECRET = "segredo-da-cron-123";
 const NOW = new Date("2026-12-01T12:00:00.000Z");
@@ -154,6 +154,124 @@ describe("consultas", () => {
       { key: "(sem valor)", points: [expect.objectContaining({ value: 3 })] },
     ]);
     expect((await get("/traces?sort=slowest")).body.items[0].traceId).toBe(TRACE_ID);
+  });
+});
+
+describe("mapa de serviços", () => {
+  it("liga worker → api → postgresql com chamadas, erros e latência de quem chama", async () => {
+    const { token, projectId, key } = await userWithProject();
+    const ingest = (batch: object) =>
+      request(app).post("/v1/ingest").set("authorization", `Bearer ${key}`).send(batch);
+    const at = (ms: number) => new Date(Date.parse("2026-11-30T18:00:00.000Z") + ms).toISOString();
+    const span = (
+      traceId: string,
+      spanId: string,
+      parentSpanId: string | undefined,
+      name: string,
+      kind: string,
+      ms: [number, number],
+      extra: object = {},
+    ) => ({
+      traceId,
+      spanId,
+      ...(parentSpanId ? { parentSpanId } : {}),
+      name,
+      kind,
+      startTime: at(ms[0]),
+      endTime: at(ms[1]),
+      status: { code: "ok" },
+      ...extra,
+    });
+    const base = { protocolVersion: 1, sentAt: at(1000), logs: [], metrics: [] };
+
+    // Dois pedidos do worker; o segundo falha na API. Cada um faz um fetch (span client).
+    const traces = ["a".repeat(32), "b".repeat(32)];
+    await ingest({
+      ...base,
+      resource: { ...RESOURCE, service: "loja-worker" },
+      spans: traces.flatMap((t, i) => [
+        span(t, `${i}000000000000001`, undefined, "processar fila", "internal", [0, 100]),
+        span(t, `${i}000000000000002`, `${i}000000000000001`, "POST localhost/pedidos", "client", [
+          10,
+          i === 0 ? 40 : 90,
+        ]),
+      ]),
+    });
+    await ingest({
+      ...base,
+      resource: RESOURCE,
+      spans: traces.flatMap((t, i) => [
+        span(t, `${i}000000000000003`, `${i}000000000000002`, "POST /pedidos", "server", [12, 38], {
+          status: { code: i === 0 ? "ok" : "error" },
+        }),
+        span(
+          t,
+          `${i}000000000000004`,
+          `${i}000000000000003`,
+          "INSERT pedidos",
+          "client",
+          [15, 20],
+          {
+            attributes: { "db.system": "postgresql" },
+          },
+        ),
+      ]),
+    });
+
+    const res = await request(app)
+      .get(
+        `/api/projects/${projectId}/service-map?from=2026-11-30T00:00:00.000Z&to=2026-12-01T00:00:00.000Z`,
+      )
+      .set("authorization", `Bearer ${token}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.nodes).toEqual([
+      { id: "loja-api", name: "loja-api", kind: "service", requests: 2, errors: 1, avgMs: 26 },
+      {
+        id: "loja-worker",
+        name: "loja-worker",
+        kind: "service",
+        requests: 2,
+        errors: 0,
+        avgMs: 100,
+      },
+      {
+        id: "db:postgresql",
+        name: "postgresql",
+        kind: "database",
+        requests: 2,
+        errors: 0,
+        avgMs: 5,
+      },
+    ]);
+    expect(res.body.edges).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          source: "loja-worker",
+          target: "loja-api",
+          kind: "call",
+          calls: 2,
+          errors: 1,
+          avgMs: 55, // média dos spans client do worker (30 e 80 ms), não dos spans da API
+        }),
+        expect.objectContaining({
+          source: "loja-api",
+          target: "db:postgresql",
+          kind: "database",
+          calls: 2,
+          errors: 0,
+          avgMs: 5,
+        }),
+      ]),
+    );
+    expect(res.body.edges).toHaveLength(2);
+
+    // Outro usuário não vê o mapa do projeto.
+    const bia = await userWithProject("bia@teste.dev");
+    const forbidden = await request(app)
+      .get(`/api/projects/${projectId}/service-map`)
+      .set("authorization", `Bearer ${bia.token}`);
+    expect(forbidden.status).toBe(404);
   });
 });
 

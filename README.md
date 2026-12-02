@@ -300,7 +300,7 @@ flowchart LR
     c --> d["Gera API key<br/>(exibida uma vez)"]
     d --> e["Configura a lib<br/>BELLA_API_KEY=..."]
     e --> f["App envia<br/>logs, traces e métricas"]
-    f --> g["Visualiza no painel"]
+    f --> g["Visualiza no painel<br/>(logs, traces, métricas, mapa)"]
     g -. "rotacionar / revogar key" .-> d
 ```
 

@@ -11,6 +11,7 @@ import type {
   NewApiKey,
   Page,
   Project,
+  ServiceMap,
   Summary,
   TraceDetail,
   TraceSummary,
@@ -195,6 +196,15 @@ export function useMetricSeries(projectId: string, name: string, period: Period,
           by,
         })}`,
       ),
+    refetchInterval: LIVE_MS,
+  });
+}
+
+/** Mapa de serviços do período (M13). */
+export function useServiceMap(projectId: string, period: Period) {
+  return useQuery({
+    queryKey: ["service-map", projectId, period],
+    queryFn: () => api<ServiceMap>(`${base(projectId)}/service-map${qs(periodWindow(period))}`),
     refetchInterval: LIVE_MS,
   });
 }

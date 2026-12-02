@@ -943,3 +943,23 @@ button.lnk:hover {
     font-size: 26px;
   }
 }
+
+/* Mapa de serviços (M13): tabela das ligações */
+.maptable {
+  width: 100%;
+  min-width: 640px;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.maptable th {
+  text-align: left;
+  padding: 8px 12px 6px;
+}
+.maptable td {
+  padding: 8px 12px;
+  border-top: 1px solid var(--line);
+}
+.maptable th:nth-child(n + 3),
+.maptable td:nth-child(n + 3) {
+  text-align: right;
+}

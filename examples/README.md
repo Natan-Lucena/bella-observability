@@ -31,6 +31,14 @@ loja-api             UPDATE produtos                1ms ok
 loja-api             INSERT pedidos                 1ms ok
 ```
 
+No fim, ele mostra também o **mapa de serviços** do projeto (a tela "Mapa" do Viewer), montado só a
+partir dos spans que as duas aplicações enviaram:
+
+```
+loja-worker → loja-api              6 chamadas  1 com erro  média 19ms  p95 51ms
+loja-api → postgresql              13 chamadas  0 com erro  média 3ms  p95 6ms
+```
+
 ## Rodando cada um
 
 Sem `BELLA_API_KEY`/`BELLA_ENDPOINT`, os eventos aparecem só no console.
