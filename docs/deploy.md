@@ -90,7 +90,21 @@ VIEWER_URL=https://SEU-PROJETO.vercel.app pnpm demo
 - Para a Viewer API se observar, crie um projeto no próprio Viewer e cadastre `BELLA_API_KEY` e
   `BELLA_ENDPOINT` na Vercel (ver o [README da API](../apps/viewer-api/README.md#a-api-observada-pela-própria-bella)).
 
-## Estado atual (01/12/2026)
+## Migrations que mudam o modelo em produção
+
+O deploy da Vercel e a migration no Neon não acontecem no mesmo instante. Uma migration que **apaga ou
+renomeia** algo que o código em produção usa vai em duas etapas (**expand/contract**):
+
+1. **Expand:** acrescenta o novo (tabela, coluna) e copia os dados, sem apagar o antigo. Aplique no Neon
+   **antes** do merge: o código antigo continua funcionando.
+2. Faça o merge e espere o deploy de produção.
+3. **Contract:** numa migration seguinte, copie o que o código antigo gravou no meio da troca e só então
+   apague o antigo.
+
+Foi assim no compartilhamento de projetos: a `0002` criou `project_members` mantendo `projects.user_id`, e a
+`0003` apagou a coluna depois do deploy (#22, #23), sem o painel sair do ar.
+
+## Estado atual (02/12/2026, entregue)
 
 | Item                 | Onde                                                                  |
 | -------------------- | --------------------------------------------------------------------- |
@@ -98,4 +112,4 @@ VIEWER_URL=https://SEU-PROJETO.vercel.app pnpm demo
 | Lib no npm           | https://www.npmjs.com/package/@bella-observability/core (`0.3.0`)     |
 | Contrato no npm      | https://www.npmjs.com/package/@bella-observability/protocol (`0.1.0`) |
 | Referência da API    | https://natan-lucena.github.io/bella-observability/                   |
-| Banco                | Neon, `sa-east-1`                                                     |
+| Banco                | Neon, `sa-east-1`, migrations até a `0003`                            |

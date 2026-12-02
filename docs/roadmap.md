@@ -7,17 +7,20 @@
 
 ## Status
 
-| Marco                     | Situação                                                                                  | PR          |
-| ------------------------- | ----------------------------------------------------------------------------------------- | ----------- |
-| M0 Fundação               | ✅ Concluído                                                                              | #1          |
-| M1 Protocolo              | ✅ Concluído                                                                              | #2          |
-| M2 Fatia vertical         | ✅ Concluído (o item 4.5 do M4 também: a ingestão já grava spans e métricas)              | #3          |
-| M3 Lib completa           | ✅ Concluído                                                                              | #4          |
-| M4 Viewer API completa    | ✅ Concluído                                                                              | #5          |
-| M5 Integrações e exemplos | ✅ Concluído (lib e back completos)                                                       | #6          |
-| M6 Viewer web (front)     | ✅ Concluído (design do Claude Design, estilo Apple)                                      | #7          |
-| M7 Publicação e deploy    | ✅ Concluído: `core` e `protocol` no npm, Viewer na Vercel + Neon, API observada pela lib | #8, #10–#13 |
-| M8 Documentação e entrega | 🟡 Documentação técnica pronta; relatório e apresentação com a dupla                      | #9, #14     |
+> **Projeto entregue (02/12/2026).** Este é o escopo final: todos os marcos abaixo estão concluídos.
+
+| Marco                     | Situação                                                                                               | PR           |
+| ------------------------- | ------------------------------------------------------------------------------------------------------ | ------------ |
+| M0 Fundação               | ✅ Concluído                                                                                           | #1           |
+| M1 Protocolo              | ✅ Concluído                                                                                           | #2           |
+| M2 Fatia vertical         | ✅ Concluído (o item 4.5 do M4 também: a ingestão já grava spans e métricas)                           | #3           |
+| M3 Lib completa           | ✅ Concluído                                                                                           | #4           |
+| M4 Viewer API completa    | ✅ Concluído                                                                                           | #5           |
+| M5 Integrações e exemplos | ✅ Concluído (lib e back completos)                                                                    | #6           |
+| M6 Viewer web (front)     | ✅ Concluído (design do Claude Design, estilo Apple)                                                   | #7           |
+| M7 Publicação e deploy    | ✅ Concluído: `core` e `protocol` no npm, Viewer na Vercel + Neon, API observada pela lib              | #8, #10–#13  |
+| M8 Documentação e entrega | ✅ Concluído: documentação técnica, relatório e apresentação entregues                                 | #9, #14, #24 |
+| M9 Melhorias pós-deploy   | ✅ Concluído: rotas normalizadas, `core/pg`, Fastify e Hono, mapa de serviços, projetos compartilhados | #15–#23      |
 
 Os ajustes de usabilidade anotados no M2 (stack de erros em linhas separadas e hora local no
 `consoleExporter`) foram feitos no M3.
@@ -232,7 +235,9 @@ ser observada pela lib (#12).
 
 **Depois (02/12/2026):** a `core` 0.2.0 trouxe a normalização de rotas no middleware (#15) e o subpath
 `core/pg` com o `pgPlugin` (#17); a 0.3.0, os adapters Fastify e Hono sobre um núcleo HTTP comum (#18).
-Os três PRs vieram de `docs/melhorias.md` (M04, M06 e M09).
+No Viewer, o mapa de serviços (#21) e o compartilhamento de projetos com papéis owner/viewer (#22). A troca
+do banco do compartilhamento foi feita em **expand/contract** (#22 e #23), sem tirar o painel do ar.
+Esses cinco itens vieram da lista de melhorias (M04, M06, M09, M13 e M14) e fecham o escopo entregue.
 
 **Pronto quando:** `pnpm add @bella-observability/core` num projeto vazio funciona, e o painel na Vercel recebe dados.
 

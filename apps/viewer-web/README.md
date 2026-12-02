@@ -1,6 +1,7 @@
 # Bella Viewer — front
 
-Painel web do Bella Viewer: logs, traces e métricas enviados pela `@bella-observability/core`.
+Painel web do Bella Viewer: logs, traces, métricas e o mapa de serviços dos dados enviados pela
+`@bella-observability/core`, com projetos compartilhados entre membros (owner ou viewer).
 Visual no estilo Apple, seguindo o design descrito em [`docs/front-design.md`](../../docs/front-design.md).
 
 ## Rodando localmente
@@ -23,7 +24,8 @@ src/
   api/          cliente HTTP (JWT em localStorage), tipos e hooks do TanStack Query (polling de 5 s)
   auth.tsx      sessão: login, cadastro, logout, RequireAuth
   components/   barra lateral, seletor de projeto, modais, gráficos (SVG), peças de UI, ícones
-  pages/        uma por tela: Auth, Projects, Dashboard, Logs, Traces, TraceDetail, Metrics, Settings
+  pages/        uma por tela: Auth, Projects, Dashboard, Logs, Traces, TraceDetail, ServiceMap, Metrics,
+                Settings (keys e membros)
   lib/          formatação pt-BR, cores dos serviços, tema claro/escuro
   index.css     tokens e classes do design
 ```
