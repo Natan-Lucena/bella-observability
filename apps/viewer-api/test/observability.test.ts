@@ -45,6 +45,40 @@ describe("API observada pela própria Bella", () => {
     );
   });
 
+  it("as consultas de cada projeto aparecem como uma rota só, com :id no lugar do UUID", async () => {
+    const app = createApp({ db, jwtSecret: JWT_SECRET });
+    const signup = await request(app)
+      .post("/api/auth/signup")
+      .send({ email: "ana@teste.dev", password: "senha-forte-123" })
+      .expect(201);
+    const token = signup.body.token as string;
+    for (const name of ["loja", "worker"]) {
+      const created = await request(app)
+        .post("/api/projects")
+        .set("authorization", `Bearer ${token}`)
+        .send({ name })
+        .expect(201);
+      await request(app)
+        .get(`/api/projects/${created.body.project.id as string}/summary`)
+        .set("authorization", `Bearer ${token}`)
+        .expect(200);
+    }
+    await bella.flush();
+
+    const summarySpans = memory.spans.filter((span) => span.name.endsWith("/summary"));
+    expect(summarySpans.map((span) => span.name)).toEqual([
+      "GET /api/projects/:id/summary",
+      "GET /api/projects/:id/summary",
+    ]);
+    const routes = memory.metrics
+      .filter((point) => point.name === "http_server_duration_ms")
+      .map((point) => point.attributes?.route);
+    expect(routes).toContain("/api/projects/:id/summary");
+    expect(routes.some((route) => typeof route === "string" && /[0-9a-f]{8}-/.test(route))).toBe(
+      false,
+    );
+  });
+
   it("não gera eventos dos lotes enviados pela própria API (sem laço de envio)", async () => {
     const own = await seedProject(db, "viewer");
     const other = await seedProject(db, "loja");

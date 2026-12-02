@@ -1,12 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 
-import {
-  type Bella,
-  createBella,
-  getBella,
-  type Processor,
-  redact,
-} from "@bella-observability/core";
+import { type Bella, createBella, getBella, redact } from "@bella-observability/core";
 import { bellaErrorHandler, bellaMiddleware } from "@bella-observability/core/express";
 import { INGEST_PATH } from "@bella-observability/protocol/constants";
 import type { ErrorRequestHandler, RequestHandler } from "express";
@@ -41,46 +35,6 @@ export function observer(): Bella | undefined {
   return isQuiet() ? undefined : getBella();
 }
 
-const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
-const withoutIds = (text: string) => text.replace(UUID, ":id");
-
-/**
- * Processor próprio (exemplo de extensão da lib): troca os UUIDs das rotas por `:id`. O Router de
- * consultas é montado em `/api/projects/:projectId`, e o Express só conhece o valor do parâmetro
- * de montagem; sem isso, cada projeto viraria uma rota diferente nos spans e métricas.
- */
-export const normalizeIds: Processor = {
-  name: "normalize-ids",
-  process(event) {
-    if (event.kind === "span") {
-      const { record } = event;
-      const route = record.attributes?.["http.route"];
-      return {
-        kind: "span",
-        record: {
-          ...record,
-          name: withoutIds(record.name),
-          ...(typeof route === "string" && {
-            attributes: { ...record.attributes, "http.route": withoutIds(route) },
-          }),
-        },
-      };
-    }
-    if (event.kind === "metric") {
-      const route = event.record.attributes?.route;
-      if (typeof route !== "string") return event;
-      return {
-        kind: "metric",
-        record: {
-          ...event.record,
-          attributes: { ...event.record.attributes, route: withoutIds(route) },
-        },
-      };
-    }
-    return event;
-  },
-};
-
 /** Roda `fn` dentro de um span filho do atual; sem observabilidade, só roda `fn`. */
 export function traced<T>(name: string, fn: () => T): T {
   const bella = observer();
@@ -96,7 +50,7 @@ export function setupObservability(
     service: SERVICE_NAME,
     environment: env.VERCEL_ENV ?? env.NODE_ENV ?? "development",
     ...(env.VERCEL_GIT_COMMIT_SHA && { version: env.VERCEL_GIT_COMMIT_SHA.slice(0, 7) }),
-    processors: [redact(), normalizeIds],
+    processors: [redact()],
     configFile: false,
   });
 }
@@ -108,6 +62,8 @@ export function setupObservability(
 export function observabilityMiddleware(
   ownApiKey: string | undefined = process.env.BELLA_API_KEY,
 ): RequestHandler {
+  // A normalização padrão do middleware troca os UUIDs por :id: o Router de consultas é montado em
+  // /api/projects/:projectId, e sem ela cada projeto viraria uma rota diferente.
   const traced = bellaMiddleware({ ignorePaths: ["/health"] });
   const ownAuthorization = ownApiKey ? `Bearer ${ownApiKey}` : undefined;
   return (req, res, next) => {
