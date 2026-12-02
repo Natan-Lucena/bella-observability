@@ -22,6 +22,13 @@
       "when": 1796185616085,
       "tag": "0002_compartilhar_projetos",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796186164832,
+      "tag": "0003_remover_projects_user_id",
+      "breakpoints": true
     }
   ]
 }
