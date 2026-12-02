@@ -87,19 +87,27 @@ Todo erro segue o formato `{ "error": { "code": "...", "message": "..." } }`.
 
 O `token` é um JWT HS256 válido por 7 dias. As demais rotas `/api` exigem `Authorization: Bearer <token>`.
 
-### Projetos e API keys
+### Projetos, membros e API keys
 
-Um usuário só enxerga os próprios projetos; projeto de outro usuário responde `404`.
+Cada projeto tem membros com papel `owner` (gerencia tudo) ou `viewer` (só lê). Quem não é membro recebe
+`404`, como se o projeto não existisse; um `viewer` que tenta uma ação de `owner` recebe `403 forbidden`.
+As consultas abaixo valem para qualquer membro.
 
-| Método   | Rota                                   | Descrição                                                         |
-| -------- | -------------------------------------- | ----------------------------------------------------------------- |
-| `GET`    | `/api/projects`                        | Lista os projetos                                                 |
-| `POST`   | `/api/projects`                        | `{ name }` → `201 { project, apiKey }` (a primeira key vem junto) |
-| `PATCH`  | `/api/projects/:projectId`             | `{ name }` → renomeia                                             |
-| `DELETE` | `/api/projects/:projectId`             | Apaga o projeto, as keys e os eventos (`204`)                     |
-| `GET`    | `/api/projects/:projectId/keys`        | Lista as keys (só `prefix`, nunca a key)                          |
-| `POST`   | `/api/projects/:projectId/keys`        | Gera uma key → `201 { apiKey }` (a `key` aparece só aqui)         |
-| `DELETE` | `/api/projects/:projectId/keys/:keyId` | Revoga a key (os dados enviados com ela ficam)                    |
+| Método   | Rota                                       | Quem               | Descrição                                                                                                      |
+| -------- | ------------------------------------------ | ------------------ | -------------------------------------------------------------------------------------------------------------- |
+| `GET`    | `/api/projects`                            | membro             | Lista os projetos, com o `role` do usuário em cada um                                                          |
+| `POST`   | `/api/projects`                            | —                  | `{ name }` → `201 { project, apiKey }` (quem cria é `owner`; a primeira key vem junto)                         |
+| `PATCH`  | `/api/projects/:projectId`                 | owner              | `{ name }` → renomeia                                                                                          |
+| `DELETE` | `/api/projects/:projectId`                 | owner              | Apaga o projeto, os membros, as keys e os eventos (`204`)                                                      |
+| `GET`    | `/api/projects/:projectId/keys`            | membro             | Lista as keys (só `prefix`, nunca a key)                                                                       |
+| `POST`   | `/api/projects/:projectId/keys`            | owner              | Gera uma key → `201 { apiKey }` (a `key` aparece só aqui)                                                      |
+| `DELETE` | `/api/projects/:projectId/keys/:keyId`     | owner              | Revoga a key (os dados enviados com ela ficam)                                                                 |
+| `GET`    | `/api/projects/:projectId/members`         | membro             | `{ items: [{ userId, email, role, createdAt }] }`, owners primeiro                                             |
+| `POST`   | `/api/projects/:projectId/members`         | owner              | `{ email, role? }` (padrão `viewer`) → `201 { member }`; `404` se o e-mail não tem conta; `409` se já é membro |
+| `PATCH`  | `/api/projects/:projectId/members/:userId` | owner              | `{ role }` → muda o papel; `409` ao rebaixar o último owner                                                    |
+| `DELETE` | `/api/projects/:projectId/members/:userId` | owner ou o próprio | Remove o membro ou sai do projeto (`204`); `409` se for o último owner                                         |
+
+O convite não envia e-mail: a pessoa precisa ter conta no Viewer e passa a ver o projeto na hora.
 
 ### Consultas
 

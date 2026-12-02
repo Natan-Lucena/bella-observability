@@ -1,7 +1,7 @@
 import { generateApiKey } from "../auth/api-key.js";
 import { hashPassword } from "../auth/password.js";
 import { createDb } from "../db/client.js";
-import { apiKeys, projects, users } from "../db/schema.js";
+import { apiKeys, projectMembers, projects, users } from "../db/schema.js";
 import { loadEnv } from "../env.js";
 
 /**
@@ -23,9 +23,10 @@ if (!user) throw new Error("falha ao criar o usuário de seed");
 
 const [project] = await db
   .insert(projects)
-  .values({ userId: user.id, name: `seed ${new Date().toISOString()}` })
+  .values({ name: `seed ${new Date().toISOString()}` })
   .returning();
 if (!project) throw new Error("falha ao criar o projeto de seed");
+await db.insert(projectMembers).values({ projectId: project.id, userId: user.id, role: "owner" });
 
 const { key, prefix, hash } = generateApiKey();
 await db.insert(apiKeys).values({ projectId: project.id, prefix, keyHash: hash });

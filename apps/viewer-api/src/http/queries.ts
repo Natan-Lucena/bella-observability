@@ -21,7 +21,7 @@ import { z } from "zod";
 import type { Db } from "../db/client.js";
 import { type HistogramData, logs, metrics, spans } from "../db/schema.js";
 import { ApiError, parseOr400 } from "./errors.js";
-import { ownedProjectId } from "./projects.js";
+import { memberProjectId } from "./projects.js";
 
 const HOUR = 60 * 60 * 1000;
 
@@ -83,7 +83,7 @@ export function queriesRouter(db: Db): Router {
 
   /** Logs mais recentes primeiro, com filtros e paginação por cursor (V03). */
   router.get("/logs", async (req, res) => {
-    const projectId = await ownedProjectId(db, res, req.params);
+    const projectId = await memberProjectId(db, res, req.params);
     const query = parseOr400(LogsQuery, req.query);
     const where: SQL[] = [eq(logs.projectId, projectId)];
     if (query.level) where.push(inArray(logs.level, query.level));
@@ -117,7 +117,7 @@ export function queriesRouter(db: Db): Router {
 
   /** Lista de traces, um por linha, mais recentes primeiro (V04). */
   router.get("/traces", async (req, res) => {
-    const projectId = await ownedProjectId(db, res, req.params);
+    const projectId = await memberProjectId(db, res, req.params);
     const query = parseOr400(TracesQuery, req.query);
     const where: SQL[] = [eq(spans.projectId, projectId)];
     if (query.from) where.push(gte(spans.startTime, query.from));
@@ -167,7 +167,7 @@ export function queriesRouter(db: Db): Router {
 
   /** Um trace completo: todos os spans (para o waterfall) e os logs ligados a ele (V05). */
   router.get("/traces/:traceId", async (req, res) => {
-    const projectId = await ownedProjectId(db, res, req.params);
+    const projectId = await memberProjectId(db, res, req.params);
     const { traceId } = parseOr400(z.object({ traceId: z.string().min(1) }), req.params);
     const [spanRows, logRows] = await Promise.all([
       db
@@ -200,7 +200,7 @@ export function queriesRouter(db: Db): Router {
 
   /** Métricas que o projeto já enviou (V06). */
   router.get("/metrics", async (req, res) => {
-    const projectId = await ownedProjectId(db, res, req.params);
+    const projectId = await memberProjectId(db, res, req.params);
     const lastSeen = sql<Date>`max(${metrics.timestamp})`.mapWith(metrics.timestamp);
     const rows = await db
       .select({ name: metrics.name, type: metrics.type, unit: metrics.unit, lastSeen })
@@ -216,7 +216,7 @@ export function queriesRouter(db: Db): Router {
    * counter = soma do intervalo; gauge = último valor; histogram = contagem, média, p50 e p95.
    */
   router.get("/metrics/:name", async (req, res) => {
-    const projectId = await ownedProjectId(db, res, req.params);
+    const projectId = await memberProjectId(db, res, req.params);
     const { name } = parseOr400(z.object({ name: z.string().min(1) }), req.params);
     const query = parseOr400(SeriesQuery, req.query);
     const to = query.to ?? new Date();
@@ -279,7 +279,7 @@ export function queriesRouter(db: Db): Router {
 
   /** Números do Painel: logs, erros, traces e p95 da duração dos traces no período (padrão 24h). */
   router.get("/summary", async (req, res) => {
-    const projectId = await ownedProjectId(db, res, req.params);
+    const projectId = await memberProjectId(db, res, req.params);
     const query = parseOr400(Window, req.query);
     const to = query.to ?? new Date();
     const from = query.from ?? new Date(to.getTime() - 24 * HOUR);
@@ -365,7 +365,7 @@ export function queriesRouter(db: Db): Router {
    * `db.system`. A latência é a do span de quem chama (o tempo que ele esperou).
    */
   router.get("/service-map", async (req, res) => {
-    const projectId = await ownedProjectId(db, res, req.params);
+    const projectId = await memberProjectId(db, res, req.params);
     const query = parseOr400(Window, req.query);
     const to = query.to ?? new Date();
     const from = query.from ?? new Date(to.getTime() - 24 * HOUR);

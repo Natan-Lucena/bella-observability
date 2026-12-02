@@ -7,6 +7,7 @@ import type { z } from "zod";
 const PANEL_ERROR_STATUS = {
   validation_error: 400,
   invalid_credentials: 401,
+  forbidden: 403,
   not_found: 404,
   conflict: 409,
 } as const;

@@ -310,7 +310,8 @@ Schema Drizzle em [`apps/viewer-api/src/db/schema.ts`](apps/viewer-api/src/db/sc
 
 ```mermaid
 erDiagram
-    USERS ||--o{ PROJECTS : possui
+    USERS ||--o{ PROJECT_MEMBERS : participa
+    PROJECTS ||--o{ PROJECT_MEMBERS : "tem (1+ owner)"
     PROJECTS ||--o{ API_KEYS : autentica
     PROJECTS ||--o{ INGEST_WINDOWS : limita
     PROJECTS ||--o{ LOGS : recebe
@@ -325,8 +326,13 @@ erDiagram
     }
     PROJECTS {
         uuid id PK
-        uuid user_id FK
         text name
+        timestamptz created_at
+    }
+    PROJECT_MEMBERS {
+        uuid project_id PK, FK
+        uuid user_id PK, FK
+        text role "owner ou viewer"
         timestamptz created_at
     }
     API_KEYS {

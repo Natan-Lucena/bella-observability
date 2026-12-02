@@ -1,6 +1,8 @@
 import type { Attributes, SpanEvent } from "@bella-observability/protocol";
+import { sql } from "drizzle-orm";
 import {
   bigserial,
+  check,
   doublePrecision,
   index,
   integer,
@@ -24,18 +26,35 @@ export const users = pgTable("users", {
   createdAt: createdAt(),
 });
 
-/** Projetos de cada usuário (V14). */
-export const projects = pgTable(
-  "projects",
+/** Projetos (V14). Quem acessa cada um fica em {@link projectMembers} (M14). */
+export const projects = pgTable("projects", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  createdAt: createdAt(),
+});
+
+/** Papéis num projeto (M14): `owner` gerencia tudo; `viewer` só lê. */
+export const PROJECT_ROLES = ["owner", "viewer"] as const;
+export type ProjectRole = (typeof PROJECT_ROLES)[number];
+
+/** Membros de cada projeto (M14). Todo projeto tem pelo menos um `owner`. */
+export const projectMembers = pgTable(
+  "project_members",
   {
-    id: uuid("id").primaryKey().defaultRandom(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
     userId: uuid("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
-    name: text("name").notNull(),
+    role: text("role", { enum: PROJECT_ROLES }).notNull(),
     createdAt: createdAt(),
   },
-  (t) => [index("projects_user_idx").on(t.userId)],
+  (t) => [
+    primaryKey({ columns: [t.projectId, t.userId] }),
+    index("project_members_user_idx").on(t.userId),
+    check("project_members_role_check", sql`${t.role} in ('owner', 'viewer')`),
+  ],
 );
 
 /** API keys dos projetos (V09). Só o hash SHA-256 é guardado (Q24). */
