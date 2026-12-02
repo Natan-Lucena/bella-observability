@@ -191,7 +191,7 @@ describe("compartilhar projeto", () => {
   });
 });
 
-describe("migration 0002", () => {
+describe("migrations do M14 (expand/contract)", () => {
   it("transforma o dono de cada projeto existente em owner", async () => {
     const folder = fileURLToPath(new URL("../drizzle", import.meta.url));
     const files = readdirSync(folder)
@@ -239,6 +239,48 @@ describe("migration 0002", () => {
       await client.exec(`insert into project_members (project_id, user_id, role)
         select id, user_id, 'owner' from projects where user_id is not null on conflict do nothing`);
       expect((await client.query("select * from project_members")).rows).toHaveLength(1);
+    } finally {
+      await client.close();
+    }
+  });
+
+  it("0003: copia os projetos criados pelo código antigo depois da 0002 e apaga projects.user_id", async () => {
+    const folder = fileURLToPath(new URL("../drizzle", import.meta.url));
+    const files = readdirSync(folder)
+      .filter((f) => f.endsWith(".sql"))
+      .sort();
+    const run = async (client: PGlite, file: string) => {
+      for (const statement of readFileSync(`${folder}/${file}`, "utf8").split(
+        "--> statement-breakpoint",
+      )) {
+        if (statement.trim()) await client.exec(statement);
+      }
+    };
+
+    const client = new PGlite();
+    try {
+      for (const file of files.filter((f) => f < "0003")) await run(client, file);
+      // Durante a troca de versão, o código antigo ainda cria projetos só com projects.user_id.
+      await client.exec(`
+        insert into users (id, email, password_hash)
+          values ('11111111-1111-4111-8111-111111111111', 'ana@teste.dev', 'x');
+        insert into projects (id, user_id, name)
+          values ('33333333-3333-4333-8333-333333333333', '11111111-1111-4111-8111-111111111111', 'worker');
+      `);
+
+      await run(
+        client,
+        files.find((f) => f.startsWith("0003"))!,
+      );
+
+      const members = await client.query("select project_id, role from project_members");
+      expect(members.rows).toEqual([
+        { project_id: "33333333-3333-4333-8333-333333333333", role: "owner" },
+      ]);
+      const column = await client.query(
+        "select 1 from information_schema.columns where table_name = 'projects' and column_name = 'user_id'",
+      );
+      expect(column.rows).toHaveLength(0);
     } finally {
       await client.close();
     }
