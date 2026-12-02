@@ -39,6 +39,18 @@ Para usar o Viewer publicado: crie uma conta em https://bella-observability.verc
 `BELLA_ENDPOINT=https://bella-observability.vercel.app` com a key gerada.
 Guia completo da lib: [`packages/core/README.md`](packages/core/README.md).
 
+## Usando com agentes de IA
+
+[`skills/bella-observability/SKILL.md`](skills/bella-observability/SKILL.md) ensina um agente de código a
+instrumentar uma aplicação com a Bella: onde criar a instância, qual adapter ligar e como decidir onde
+entram traces, logs e métricas (sem duplicar o que já é automático e sem vazar dados sensíveis).
+
+| Agente              | Como usar                                                                                                                                      |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Claude Code**     | Copie a pasta para `.claude/skills/bella-observability/` do seu projeto (ou `~/.claude/skills/`) e peça "adicione observabilidade com a Bella" |
+| **Cursor**          | Salve o conteúdo como `.cursor/rules/bella-observability.mdc`, ou cite o arquivo no chat com `@`                                               |
+| **Codex / ChatGPT** | Cole o conteúdo no `AGENTS.md` do projeto, ou anexe o arquivo na conversa                                                                      |
+
 ## Documentação
 
 | Documento                                                                     | Conteúdo                                                                                                    |

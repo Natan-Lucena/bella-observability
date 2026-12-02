@@ -273,6 +273,7 @@ Viewer mostra os logs, traces e métricas que chegarem. `[decisão]`
 | 2026-11-30 | Q31: propagação com **dois headers**, `x-bella-trace-id` e `x-bella-parent-span-id` |
 | 2026-11-30 | Q32: JWT expira em **7 dias** |
 | 2026-12-01 | A **Viewer API é observada pela própria lib** (dogfooding), ligada por `BELLA_API_KEY` + `BELLA_ENDPOINT`; os lotes que ela envia ao próprio `/v1/ingest` rodam silenciados (sem laço) e, na Vercel, o envio vai para o `waitUntil` |
+| 2026-12-02 | **Skill para agentes de IA** em `skills/bella-observability/SKILL.md`: instala, configura e decide onde entram traces, logs e métricas; formato de skill do Claude Code, reaproveitável no Cursor e no Codex |
 | 2026-12-02 | **Escopo final entregue.** Lib `core` 0.3.0 e `protocol` 0.1.0 no npm; Viewer em produção com mapa de serviços e projetos compartilhados |
 | 2026-12-02 | Versões: `core` **0.2.0** (normalização de rotas e `core/pg`) e **0.3.0** (adapters Fastify e Hono), publicadas pelo workflow de release |
 | 2026-12-01 | Q33 resolvida: org `bella-observability` criada no npm; `core` e `protocol` publicadas em **0.1.0** pelo workflow de release, `core` **0.1.1** com a correção de rotas do Express |

@@ -93,6 +93,7 @@ apps/         viewer-api (Express + Drizzle), viewer-web (React + Vite)
 examples/     express-api, worker-cli, fastify-api, hono-api
 api/          função serverless da Vercel
 docs/         features, roadmap, protocolo, guia de extensão, padrões de reuso, deploy
+skills/       bella-observability/SKILL.md: ensina agentes de IA a instrumentar uma aplicação com a lib
 ```
 
 ## Comandos
