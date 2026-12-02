@@ -230,6 +230,10 @@ https://bella-observability.vercel.app, banco no Neon. Smoke test (7.7) feito co
 do npm: 500 cenários, ~850 requisições e 500 traces no painel. Depois do deploy, a própria Viewer API passou a
 ser observada pela lib (#12).
 
+**Depois (02/12/2026):** a `core` 0.2.0 trouxe a normalização de rotas no middleware (#15) e o subpath
+`core/pg` com o `pgPlugin` (#17); a 0.3.0, os adapters Fastify e Hono sobre um núcleo HTTP comum (#18).
+Os três PRs vieram de `docs/melhorias.md` (M04, M06 e M09).
+
 **Pronto quando:** `pnpm add @bella-observability/core` num projeto vazio funciona, e o painel na Vercel recebe dados.
 
 ---
