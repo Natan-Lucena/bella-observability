@@ -32,4 +32,9 @@ O banco é um Postgres em memória ([pg-mem](https://github.com/oguimbal/pg-mem)
 `INSERT pedidos`). Com um Postgres de verdade, troque o pool em [`src/db.ts`](src/db.ts) por
 `new pg.Pool({ connectionString })`; o `bella.use(pgPlugin(pool))` continua igual.
 
+O pg-mem 3.0.14 tem um bug na subtração entre tipos diferentes (`estoque - $1` calculava `$1 - estoque`).
+Ele é corrigido por um patch do pnpm, aplicado sozinho no `pnpm install`:
+[`patches/pg-mem@3.0.14.patch`](../../patches/pg-mem@3.0.14.patch). Ao atualizar o pg-mem, confira se a
+correção já veio na nova versão e remova o patch.
+
 Para ver o trace atravessando dois serviços, use o `pnpm demo` na raiz (ver [`../README.md`](../README.md)).

@@ -42,9 +42,8 @@ class Repositorio {
   }
 
   async reservar(produto: Produto, quantidade: number) {
-    // O cast em `$1::integer` contorna um bug do pg-mem, que sem ele calcula `$1 - estoque`.
     const estoque = await pool.query<{ estoque: number }>(
-      "UPDATE produtos SET estoque = estoque - $1::integer WHERE id = $2 RETURNING estoque",
+      "UPDATE produtos SET estoque = estoque - $1 WHERE id = $2 RETURNING estoque",
       [quantidade, produto.id],
     );
     produto.estoque = estoque.rows[0]!.estoque;

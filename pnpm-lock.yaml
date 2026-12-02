@@ -4,6 +4,9 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+patchedDependencies:
+  pg-mem@3.0.14: 9f54e27159488e285a3fc9aaf401cba1a85514439d48b541cdb2f4773a25c8f0
+
 importers:
 
   .:
@@ -165,7 +168,7 @@ importers:
         version: 5.3.0
       pg-mem:
         specifier: ^3.0.14
-        version: 3.0.14
+        version: 3.0.14(patch_hash=9f54e27159488e285a3fc9aaf401cba1a85514439d48b541cdb2f4773a25c8f0)
     devDependencies:
       '@types/express':
         specifier: ^5.0.6
@@ -5372,7 +5375,7 @@ snapshots:
 
   pg-int8@1.0.1: {}
 
-  pg-mem@3.0.14:
+  pg-mem@3.0.14(patch_hash=9f54e27159488e285a3fc9aaf401cba1a85514439d48b541cdb2f4773a25c8f0):
     dependencies:
       functional-red-black-tree: 1.0.1
       immutable: 4.3.9
