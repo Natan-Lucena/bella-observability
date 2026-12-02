@@ -2,7 +2,12 @@ import express from "express";
 import request from "supertest";
 import { describe, expect, it } from "vitest";
 
-import { bellaMiddleware, type BellaMiddlewareOptions, normalizeRoute } from "../src/express.js";
+import {
+  bellaErrorHandler,
+  bellaMiddleware,
+  type BellaMiddlewareOptions,
+  normalizeRoute,
+} from "../src/express.js";
 import { testBella } from "./helpers.js";
 
 /** Loja com um Router de pedidos montado num caminho com parâmetro, como na Viewer API. */
@@ -108,5 +113,34 @@ describe("bellaMiddleware: normalização de rotas", () => {
     expect(memory.spans.map((s) => s.name)).toEqual(["GET /pedidos/:id"]);
     expect(errors).toHaveLength(2);
     expect(errors[0]).toMatchObject({ context: "express:normalizeRoute" });
+  });
+});
+
+describe("bellaMiddleware: requisições sem span", () => {
+  it("o healthcheck passa sem span, mesmo quando dá erro", async () => {
+    const { bella, memory } = testBella();
+    const app = express();
+    app.use(bellaMiddleware({ bella, logRequests: false }));
+    app.get("/health", () => {
+      throw new Error("banco fora");
+    });
+    app.use(bellaErrorHandler());
+
+    await request(app).get("/health").expect(500);
+    await bella.flush();
+
+    expect(memory.spans).toHaveLength(0);
+  });
+
+  it("sem Bella configurada, a aplicação funciona e a resposta sai sem o header do trace", async () => {
+    const app = express();
+    app.use(bellaMiddleware());
+    app.get("/ok", (_req, res) => {
+      res.json({ ok: true });
+    });
+
+    const res = await request(app).get("/ok").expect(200);
+    expect(res.body).toEqual({ ok: true });
+    expect(res.headers["x-bella-trace-id"]).toBeUndefined();
   });
 });

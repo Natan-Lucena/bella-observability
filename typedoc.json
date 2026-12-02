@@ -5,6 +5,8 @@
     "packages/core/src/index.ts",
     "packages/core/src/express.ts",
     "packages/core/src/pg.ts",
+    "packages/core/src/fastify.ts",
+    "packages/core/src/hono.ts",
     "packages/protocol/src/index.ts"
   ],
   "tsconfig": "tsconfig.json",

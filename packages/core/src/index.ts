@@ -46,6 +46,7 @@ export {
 } from "./decorators.js";
 export { instrumentFetch, type InstrumentFetchOptions } from "./fetch.js";
 export { extractTraceContext, type HeadersInput, traceHeaders } from "./propagation.js";
+export type { HttpServerOptions } from "./http-server.js";
 
 // Traces
 export { activeSpan, Span, type SpanContext, type SpanOptions, Tracer } from "./tracing.js";
