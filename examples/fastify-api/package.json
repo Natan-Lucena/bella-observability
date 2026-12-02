@@ -1,0 +1,18 @@
+{
+  "name": "@bella-observability/example-fastify-api",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Exemplo de reuso: API Fastify de agendamento de banho e tosa instrumentada com a Bella",
+  "type": "module",
+  "scripts": {
+    "start": "tsx --conditions=@bella-observability/source src/index.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@bella-observability/core": "workspace:^",
+    "fastify": "^5.12.8"
+  },
+  "devDependencies": {
+    "tsx": "^4.23.15"
+  }
+}

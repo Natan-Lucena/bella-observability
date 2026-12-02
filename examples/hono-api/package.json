@@ -1,0 +1,19 @@
+{
+  "name": "@bella-observability/example-hono-api",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Exemplo de reuso: API Hono de avaliações de produtos instrumentada com a Bella",
+  "type": "module",
+  "scripts": {
+    "start": "tsx --conditions=@bella-observability/source src/index.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@bella-observability/core": "workspace:^",
+    "@hono/node-server": "^2.1.11",
+    "hono": "^4.13.23"
+  },
+  "devDependencies": {
+    "tsx": "^4.23.15"
+  }
+}
